@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AZ-900 스마트 학습 튜터 V6</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { 
+            font-family: 'Noto Sans KR', sans-serif; 
+            scroll-behavior: smooth;
+        }
+        .option-btn {
+            transition: background-color 0.2s ease-in-out, border-color 0.2s ease-in-out, color 0.2s ease-in-out;
+        }
+        .option-btn:hover:not(:disabled):not(.bg-gray-200) {
+            background-color: #eef2ff; /* indigo-50 */
+            border-color: #6366f1; /* indigo-500 */
+        }
+        .correct {
+            background-color: #dcfce7 !important; /* green-100 */
+            border-color: #22c55e !important; /* green-500 */
+            color: #166534; /* green-800 */
+        }
+        .incorrect {
+            background-color: #fee2e2 !important; /* red-100 */
+            border-color: #ef4444 !important; /* red-500 */
+            color: #991b1b; /* red-800 */
+        }
+        #question-image {
+            max-height: 400px;
+            cursor: pointer;
+        }
+        .matching-option, .matching-target {
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .matching-option.selected {
+            background-color: #c7d2fe; /* indigo-200 */
+            border-color: #6366f1;
+            transform: scale(1.02);
+        }
+        .matching-target.highlight {
+            border-color: #6366f1;
+            box-shadow: 0 0 0 2px #a5b4fc;
+        }
+        .matching-target.correct {
+             border-color: #22c55e !important;
+             background-color: #dcfce7 !important;
+        }
+         .matching-target.incorrect {
+             border-color: #ef4444 !important;
+             background-color: #fee2e2 !important;
+        }
+        .hotspot-btn.selected {
+            background-color: #dbeafe; /* blue-100 */
+            border-color: #3b82f6; /* blue-500 */
+        }
+    </style>
+</head>
+<body class="bg-gray-50 flex items-center justify-center min-h-screen p-4">
+    <div id="quiz-container" class="w-full max-w-4xl bg-white p-6 sm:p-8 rounded-2xl shadow-xl">
+        <!-- 퀴즈 시작 화면 -->
+        <div id="start-screen" class="text-center">
+            <h1 class="text-3xl font-bold text-blue-700">AZ-900 스마트 학습 튜터 V6 (오류 수정)</h1>
+            <p class="mt-4 text-gray-600">개인화된 학습 경험을 통해 AZ-900 합격에 도전하세요!</p>
+            <p class="mt-2 text-gray-600">문제 선택 로직 오류를 수정한 최종 버전입니다.</p>
+            <div id="mode-selection" class="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-w-4xl mx-auto">
+                 <button data-mode="comprehensive" class="text-left p-4 border-2 rounded-lg hover:bg-indigo-50 hover:border-indigo-400 transition">
+                    <h3 class="font-bold text-indigo-700">📚 종합 실전 모의고사</h3>
+                    <p class="text-sm text-gray-600 mt-1">실제 시험처럼 50문제를 풀며 전반적인 실력을 점검합니다.</p>
+                </button>
+                 <button id="weakness-btn" data-mode="weakness" class="text-left p-4 border-2 rounded-lg hover:bg-red-50 hover:border-red-400 transition bg-gray-100 cursor-not-allowed" disabled>
+                    <h3 class="font-bold text-red-700">🎯 약점 집중 공략 퀴즈</h3>
+                    <p class="text-sm text-gray-600 mt-1">이전에 틀렸던 문제들만 모아서 다시 풀어봅니다. (틀린 문제 <span id="weakness-count">0</span>개)</p>
+                </button>
+                 <button data-mode="new" class="text-left p-4 border-2 rounded-lg hover:bg-green-50 hover:border-green-400 transition">
+                    <h3 class="font-bold text-green-700">✨ 신규 문제 풀이 (20제)</h3>
+                    <p class="text-sm text-gray-600 mt-1">V4 이전 문제와 다른 새로운 20문제로 실력을 확장합니다.</p>
+                </button>
+                <button data-mode="final" class="text-left p-4 border-2 rounded-lg hover:bg-purple-50 hover:border-purple-400 transition">
+                    <h3 class="font-bold text-purple-700">🚀 이미지 문제 풀이 (25제)</h3>
+                    <p class="text-sm text-gray-600 mt-1">이미지 매칭 유형을 포함한 25문제로 최종 점검합니다.</p>
+                </button>
+                <button data-mode="latest_dump" class="text-left p-4 border-2 rounded-lg hover:bg-yellow-50 hover:border-yellow-400 transition col-span-1 md:col-span-2 lg:col-span-3">
+                    <h3 class="font-bold text-yellow-700">🔥 최종 덤프 문제 풀이 (신규 추가)</h3>
+                    <p class="text-sm text-gray-600 mt-1">가장 최근에 추가된 기출문제들을 집중적으로 풀어봅니다.</p>
+                </button>
+            </div>
+        </div>
+
+        <!-- 퀴즈 진행 화면 -->
+        <div id="quiz-main" class="hidden">
+             <div class="flex justify-between items-start">
+                <div>
+                    <button id="back-to-menu" class="mb-4 text-sm text-blue-600 hover:underline">&larr; 학습 모드 선택으로</button>
+                    <div id="quiz-header">
+                        <div class="flex justify-between items-center mb-2">
+                            <p id="progress-text" class="text-sm font-medium text-gray-600"></p>
+                            <p id="score-text" class="text-sm font-semibold text-blue-600">점수: 0</p>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-2.5">
+                            <div id="progress-bar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-500 ease-out" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="question-area" class="mt-6">
+                <p class="text-xs font-semibold text-gray-500 uppercase" id="category"></p>
+                <h2 class="text-xl font-medium text-gray-800 mt-2 min-h-[60px]" id="question"></h2>
+                <div id="image-container" class="my-4 text-center"></div>
+                <div id="options" class="mt-4 space-y-3"></div>
+                <div id="matching-area" class="hidden mt-4 md:flex md:space-x-8 items-start"></div>
+            </div>
+
+            <div id="feedback-area" class="mt-6 hidden">
+                 <div id="explanation" class="p-4 bg-gray-50 border-l-4 rounded-r-lg">
+                    <h3 id="feedback-title" class="font-bold mb-2"></h3>
+                    <p id="explanation-text" class="text-sm text-gray-700"></p>
+                </div>
+            </div>
+
+            <div class="mt-6 flex justify-between items-center">
+                 <button id="check-answer-btn" class="hidden bg-green-600 text-white font-bold py-2 px-6 rounded-lg hover:bg-green-700 transition-colors">정답 확인</button>
+                 <span></span> <!-- Spacer -->
+                 <button id="next-btn" class="hidden bg-blue-600 text-white font-bold py-2 px-6 rounded-lg hover:bg-blue-700 transition-colors">다음 문제</button>
+            </div>
+        </div>
+
+        <!-- Results Screen -->
+        <div id="results-screen" class="hidden text-center">
+            <h2 class="text-3xl font-bold text-blue-800">모의고사 완료!</h2>
+            <p class="mt-4 text-xl text-gray-700">최종 점수: <span id="final-score" class="font-bold"></span>점</p>
+            <p class="mt-2 text-gray-600">총 <span id="total-questions"></span>문제 중 <span id="correct-answers"></span>문제를 맞추셨습니다.</p>
+            <div id="results-message" class="mt-6 text-lg p-4 rounded-lg"></div>
+            <div class="mt-8 flex justify-center space-x-4">
+                <button id="restart-btn" class="bg-blue-600 text-white font-bold py-3 px-8 rounded-lg hover:bg-blue-700 transition-colors">다시 풀기</button>
+                <button id="main-menu-btn" class="bg-gray-200 text-gray-800 font-bold py-3 px-8 rounded-lg hover:bg-gray-300 transition-colors">메인으로</button>
+            </div>
+        </div>
+    </div>
+    <script>
+        const fullQuizData = [
+            // Original V4 Pool (95 questions)
+            { id: 1, type: 'choice', category: "보안, 개인정보, 규정 준수 및 신뢰", question: "RG1 리소스 그룹에 있는 리소스의 삭제를 방지하려고 합니다. 어떤 설정을 사용해야 합니까?", image: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAOEAAADhCAMAAAAJbSJIAAAAkFBMVEX///8BAQEAAAAwMDClpaW2trYuLi7f39/v7+/Nzc15eXkSEhLT09OcnJyKiopISEj5+fkwMDBbW1uBgYEQEBBPT09mZmZWVlZxcXFlZWVCQkI/Pz9EREQvLy8gICCIiIg4ODhNTU0cHBxvb29+fn5XV1dOTk5dXV0YGBhpaWmPj48MDAwXFxdQUFB2dnaurq6goKB8MKOlAAAE1klEQVR4nO2d63aqMBCFR0RUVBQX8aKI4PX93/JSE7VAAAaSLHae/c5ZJzPZrYTdZRKJgYiIiIiIiIiIiIiIiIiIiIiIiIiIiEgJcl/kPI593s/nf44vS1+fV676k7Z/c8n3Rbrv8V5P/tP6e+1f2/5N399N/6/P79q/W3/o/Vv77/T/tf13+7+3/R/7/7b/WwA+V6R+R/x9s/9d/28LIL/3v7b/U/9f2v5P/f9r+0dE/b/tf2v7P/b/o/1rW//h/Vv73/f/rf3v+n9r++8k+f7/tf0v+n9r+/8y4h59fT/5+zWf6C+u/5vjP2n7vx3/SdvfGP/P8F/vP9f2f+H/X9r+3yT87/X/tf1v+39r+x8E+G/1/63t/+L/X9r+/4z6/9b2v+/+X9v+D8V/s/5f2/4P/X9r+/8z/J/0/63t/0z/X9r+f33Ef8f/pLYP27/j/1vbf6P/r23/50T8b/X/re0/5//Xtn8A8H+h/5+2/wv/f2n7/xvx/xf6X9r+Z/2/tP3/YMQ9+vr+Jj8sS9f30/G/tf2/FP/L8F/a/lf+f2r7XwT4X77/S9t/sf9PbX8/wX+9/0vbv9H/t7b/gxH/X+x/a/v/kf+vbf8H4j/x/p+0/Tv9f2n7PwD4/9j/l7b/c/+ftv8/Ef8f+1/a/i/8f2n73xTxv2z/Q1UeRz4kPpd8X+y5/X7S/j2fK59Z/6/t/3P8p23/c/wnbf/3Q37b/l+D/2fb/mf8P2n7HwD4z9r+D8f/0vafFPGf8/+R2j5S24ftHwD8Z2v7fxz/Sds/APg/+f+R2v53+n9p+18E+C/xfyK1/ev8f2r7vxD/f/n/UW0ftX2w/X0Z498k/S9t/+f8f2r7fxDxF/t/E+EfQd+S8H+g/V/4/y/a3xH8b+z/2/af8P+Xtf9jxD/z/7Xtf+H/LWv/Z/j/b9r/0/5va/tfCPg/0/6v7b/R/x9r+/9y5F8Y/3u+7f8M/7b/72f4t/kP/K/t/+7/L2v/QMQ/9P2vbf8f/n9Z+x8A+I/xP2n7HxL/7f7/tf2f8v+u7X8J4/8E/3f/v7X9n+r/a/s/Ef8p/9/f/p/y/83avxHgP9/+P2n/J/m39n/8t27b/8kS9f+g/x9rf4f/r2r7/wn8D1L/j/4/rf09/+9qe/+lCfn/v/+t7f/P/69q+/8S6S8k/V/4v+f/n/z/E/H/sP/P+P9v2v8k4n+W/l/U/nf+/9/9/y/i34H+X+T/t7T/x6X8v//rT5L41+Bfof/Haf/Hfv5T8W/7f9T/Lz/i3+L/T/7/tP0/IeKvxf+l/v+r7T/r/q+0/0eIvxb/T/T/a/sf+P4v7f8S8a9p/6f8v7f9J7X/a/uTJL6J8H+y/9u2/5n+b23/k4j/Ufrf6H9r+/+X/r+0/Z9N/CvwL0n8x7Z/wv9Pa/vf+38t+b/o/2f9/2n7fxvxr+3/kv9va/+k9r+0/X+A8Fe+f1T/v/l/a/u/CPBrbH8k7T/V/39U+3+E8Fe0/4n/D+3/afdf2//Dgf8K/T/c/0faf6D+a9u/KfCvwL+q/f+m/b+2/XsS/2v7vxH/T/pPsv9b2/+k/9/qfybwr8A/739j+1/2/q/af7/b3/u/k+j/E30/x7+p/U9S/9b+x4j/B/87+X/G/1P7T1382/0nIv4n+J/y/9P+x/T/0/Z/IvCvwL+I/p/yfzD8/zzt+I+EfwX+R+j/qf0PyP/h+B8H/jX8f7/n07X/R/Gf8v8x+P9Hxn9q+wP9H+n/8b+S/Qf8b/1/kfiPYf9I7T9I+z+K/X8H/wX+lfzP9P+U/xP/S+AfnP5P5z9I/18A/1P7/zn4LwD/1/an/J+2/w/ivx38R+A/0f9J7d8o/0PjX0f+lfBfBv7j9X9I7X9g/8fiv6D+j+k/qP2n6f8C/g9y7X9r/4HivxD+QdJ/SP4vbf8D4x+I/l/0H5D/wP6f+F/5vyH4B8L/H/x/kfs3Y/9I+v/E/2/iv4T+34D/E/4/WPsHjH9o+3/E//8vM97X3i8z96/f/31FRERERERERERERERERERERERERERExCf5DSjKkH4Gf01nAAAAAElFTSuQmCC", options: ["액세스 제어 (IAM)", "태그 (Tags)", "정책 (Policies)", "잠금 (Locks)"], answer: 3, explanation: "Azure의 '잠금(Locks)' 기능은 구독, 리소스 그룹 또는 개별 리소스에 적용하여 권한 있는 사용자라도 실수로 중요한 리소스를 삭제하거나 수정하는 것을 방지합니다. '읽기 전용'과 '삭제 금지' 두 가지 유형이 있습니다." },
+            { id: 2, type: 'choice', category: "보안, 개인정보, 규정 준수 및 신뢰", question: "애플리케이션이 보안 토큰을 검색하기 위해 어디에 연결해야 합니까?", options: ["Azure Storage 계정", "Azure Active Directory (Azure AD)", "인증서 저장소", "Azure Key Vault"], answer: 1, explanation: "보안 토큰 발급 및 관리는 Azure의 ID 및 액세스 관리 서비스인 Azure Active Directory(Azure AD)의 핵심 기능입니다. 애플리케이션은 Azure AD에 인증하여 사용자 및 서비스에 대한 액세스 토큰을 안전하게 검색합니다." },
+            { id: 3, type: 'yesno', category: "핵심 Azure 서비스", question: "Azure 관리자가 Azure 리소스를 생성하는 PowerShell 스크립트를 실행하려고 합니다. 해결책: Linux를 실행하고 Azure CLI 도구가 설치된 컴퓨터에서 스크립트를 실행합니다. 이 해결책이 목표를 충족합니까?", answer: false, explanation: "아니요. 문제에서 요구하는 것은 'PowerShell 스크립트' 실행입니다. 제시된 해결책은 Azure CLI를 언급하고 있습니다. PowerShell 스크립트를 실행하려면 Azure PowerShell 모듈이 설치되어 있어야 합니다. Azure CLI는 별개의 명령줄 도구이므로 목표를 충족하지 못합니다." },
+            { id: 4, type: 'choice', category: "핵심 Azure 서비스", question: "10개의 가상 네트워크와 100개의 가상 머신을 포함하는 Azure 환경이 있습니다. 모든 Azure 가상 네트워크로 들어오는 인바운드 트래픽의 양을 제한해야 합니다. 무엇을 만들어야 합니까?", options: ["하나의 네트워크 보안 그룹(NSG)", "10개의 가상 네트워크 게이트웨이", "10개의 Azure ExpressRoute 회선", "하나의 Azure Firewall"], answer: 3, explanation: "Azure Firewall은 중앙에서 관리되는 클라우드 기반 네트워크 보안 서비스로, 여러 가상 네트워크 및 구독에 걸쳐 트래픽을 중앙에서 제어하고 필터링할 수 있습니다. 모든 가상 네트워크에 대한 인바운드 트래픽을 일관되게 제한하는 데 가장 적합합니다." },
+            { id: 5, type: 'choice', category: "핵심 Azure 서비스", question: "99.99%의 가용성 SLA를 보장받기 위해 중요한 업무용 애플리케이션을 Azure 가상 머신에 배포하려고 합니다. 최소 몇 개의 VM과 최소 몇 개의 가용성 영역을 추천해야 합니까?", options: ["VM 1개, 가용성 영역 1개", "VM 2개, 가용성 영역 1개", "VM 2개, 가용성 영역 2개", "VM 1개, 가용성 영역 2개"], answer: 2, explanation: "99.99%의 가용성 SLA를 달성하려면, 두 개 이상의 가용성 영역(Availability Zones)에 걸쳐 두 개 이상의 가상 머신을 배포해야 합니다. 이는 한 영역의 데이터 센터 전체에 장애가 발생하더라도 애플리케이션의 가용성을 보장하기 위함입니다." },
+            { id: 6, type: 'choice', category: "보안, 개인정보, 규정 준수 및 신뢰", question: "Azure AD 사용자가 익명의 IP 주소를 사용하여 인터넷에서 Azure AD에 연결할 때, 사용자에게 자동으로 암호를 변경하라는 메시지를 표시해야 합니다. 어떤 Azure 서비스를 사용해야 합니까?", options: ["Azure AD Connect Health", "Azure AD Privileged Identity Management", "Microsoft Defender for Identity", "Azure AD Identity Protection"], answer: 3, explanation: "Azure AD Identity Protection은 위험 기반 정책을 사용하여 조직의 ID를 보호하는 서비스입니다. 익명 IP 주소에서의 로그인과 같은 위험한 로그인 시도를 감지하고 자동으로 암호 변경을 요구하는 등의 조치를 취할 수 있습니다." },
+            { id: 7, type: 'choice', category: "Azure 가격 책정 및 지원", question: "회사가 Microsoft로부터 Azure 환경에 대한 아키텍처 검토를 요청하려고 합니다. 현재 회사는 기본(Basic) 지원 플랜을 사용하고 있습니다. 비용을 최소화하면서 이 요구사항을 충족시키려면 어떤 지원 플랜을 추천해야 합니까?", options: ["프리미어 (Premier)", "개발자 (Developer)", "프로페셔널 디렉트 (Professional Direct)", "표준 (Standard)"], answer: 0, explanation: "기출 문제 정답에 따르면 프리미어(Premier)입니다. 프리미어 플랜은 가장 포괄적인 아키텍처 지원 및 검토 서비스를 제공합니다. '비용 최소화' 언급에도 불구하고 '아키텍처 검토'라는 특정 요구사항을 충족하는 가장 확실한 플랜으로 선택된 것으로 보입니다." },
+            { id: 8, type: 'choice', category: "핵심 Azure 서비스", question: "여러 지역에서 동시에 데이터를 추가할 수 있고 JSON 문서를 저장할 수 있는 데이터베이스 솔루션을 구현해야 합니다. 어떤 데이터베이스 서비스를 배포해야 합니까?", options: ["Azure SQL Database", "Azure Cosmos DB", "Azure Database for MySQL", "Azure Data Factory"], answer: 1, explanation: "Azure Cosmos DB는 전 세계적으로 분산된 멀티 모델 데이터베이스 서비스로, 여러 지역에서 짧은 대기 시간으로 데이터를 읽고 쓸 수 있으며 JSON을 포함한 다양한 데이터 모델을 기본적으로 지원합니다." },
+            { id: 9, type: 'choice', category: "보안, 개인정보, 규정 준수 및 신뢰", question: "Azure Government 클라우드 솔루션을 개발할 수 있는 고객 유형 두 가지는 무엇입니까? (2개 선택)", options: ["미국 정부 기관", "캐나다 정부 계약업체", "유럽 정부 기관", "미국 정부 계약업체"], answer: [0, 3], explanation: "Azure Government는 미국 연방, 주, 지방 및 부족 정부와 그 파트너들을 위해 특별히 설계된 클라우드입니다. 따라서 미국 정부 기관과 그들의 요구 사항을 충족하는 계약업체만 사용할 수 있습니다." },
+            { id: 10, type: 'yesno', category: "핵심 Azure 서비스", question: "'PaaS(Platform as a Service) 솔루션은 플랫폼을 자동으로 확장하는 기능을 제공한다.' 이 설명은 참입니까, 거짓입니까?", answer: true, explanation: "PaaS의 주요 장점 중 하나는 자동 확장 기능입니다. 사용자는 기본 인프라를 관리할 필요 없이 수요에 따라 애플리케이션을 자동으로 확장하거나 축소할 수 있습니다. 이는 PaaS의 핵심적인 특징입니다." },
+            { id: 11, type: 'choice', category: "핵심 Azure 서비스", question: "Azure 구독의 가용성에 영향을 줄 수 있는 계획된 유지 관리 이벤트 목록을 보려면 Azure Portal의 어떤 메뉴를 사용해야 합니까?", options: ["Advisor", "Monitor", "Service Health", "Security Center"], answer: 2, explanation: "Azure Portal의 'Service Health'에서는 계획된 유지 관리, 서비스 문제 및 상태 권고와 같은 정보를 확인할 수 있습니다. 이는 'Help + support' 블레이드 내에 위치해 있습니다." },
+            { id: 12, type: 'yesno', category: "Azure 가격 책정 및 지원", question: "'Azure 가상 머신이 중지되면, 해당 가상 머신과 관련된 스토리지 비용을 계속 지불해야 한다.' 이 설명은 참입니까, 거짓입니까?", answer: true, explanation: "Azure VM이 중지(할당 취소됨)되면 컴퓨팅 리소스에 대한 요금은 부과되지 않습니다. 하지만 VM에 연결된 디스크(OS 디스크 및 데이터 디스크)는 스토리지 계정에 계속 데이터를 보존하므로 관련 스토리지 비용은 계속 발생합니다." },
+            { id: 13, type: 'choice', category: "핵심 Azure 서비스", question: "Windows 10 컴퓨터에서 Azure Storage로 네트워크 드라이브를 매핑하려고 합니다. 이 드라이브를 위한 스토리지 솔루션으로 Azure에서 무엇을 만들어야 합니까?", options: ["Azure SQL 데이터베이스", "가상 머신 데이터 디스크", "스토리지 계정의 Files 서비스", "스토리지 계정의 Blobs 서비스"], answer: 2, explanation: "Azure Files는 클라우드에서 SMB 프로토콜을 통해 액세스할 수 있는 완전 관리형 파일 공유를 제공합니다. 이를 통해 Windows, Linux, macOS에서 온프레미스 파일 서버처럼 네트워크 드라이브를 매핑하여 사용할 수 있습니다." },
+            { id: 14, type: 'choice', category: "핵심 Azure 서비스", question: "예측 분석 솔루션을 구축, 테스트 및 배포하는 데 사용해야 하는 Azure 서비스는 무엇입니까?", options: ["Azure Logic Apps", "Azure Machine Learning", "Azure Batch", "Azure Cosmos DB"], answer: 1, explanation: "Azure Machine Learning은 데이터 과학자와 개발자가 기계 학습 모델을 빌드, 학습, 배포 및 관리하는 데 사용할 수 있는 엔드투엔드 클라우드 플랫폼입니다. 예측 분석 솔루션 개발에 가장 적합합니다." },
+            { id: 15, type: 'choice', category: "Azure 가격 책정 및 지원", question: "Azure Cost Management를 사용하기 위한 필수 요건은 무엇입니까?", options: ["Dev/Test 구독", "Software Assurance", "기업 계약(Enterprise Agreement)", "현재 대부분의 구독 유형에서 사용 가능"], answer: 3, explanation: "과거에는 기업 계약(EA) 고객에게 주로 제공되었지만, 현재 Azure Cost Management + Billing 기능은 종량제(Pay-as-you-go)를 포함한 대부분의 구독 유형에서 추가 비용 없이 사용할 수 있습니다." },
+            { id: 16, type: 'choice', category: "보안, 개인정보, 규정 준수 및 신뢰", question: "여러 구독에 걸쳐 Azure 리소스의 규정 준수를 관리하는 기능을 조직에 제공하는 것은 무엇입니까?", options: ["관리 그룹 (Management groups)", "리소스 그룹 (Resource groups)", "Azure Policy", "Azure Blueprints"], answer: 2, explanation: "Azure Policy는 조직의 표준을 적용하고 대규모로 규정 준수를 평가하는 데 사용되는 서비스입니다. 정책을 정의하여 리소스가 특정 규칙 및 요구 사항을 준수하도록 강제할 수 있으며, 관리 그룹과 함께 사용하면 여러 구독에 걸쳐 효과적으로 적용할 수 있습니다." },
+            { id: 17, type: 'choice', category: "보안, 개인정보, 규정 준수 및 신뢰", question: "데이터 개인 정보 보호 및 데이터 보호를 규제하는 유럽 정책은 무엇입니까?", options: ["Azure Government", "GDPR", "ISO", "NIST"], answer: 1, explanation: "GDPR(일반 데이터 보호 규정)은 유럽 연합(EU)의 법률로, EU 내 모든 개인의 데이터 보호 및 개인 정보 보호를 다룹니다. Azure는 고객이 GDPR 요구 사항을 준수할 수 있도록 지원하는 다양한 기능을 제공합니다." },
+            { id: 18, type: 'choice', category: "핵심 Azure 서비스", question: "여러 리소스의 이벤트를 중앙 집중식 리포지토리로 상호 연관시키기 위해 어떤 Azure 서비스를 사용해야 합니까?", options: ["Azure Event Hubs", "Azure Analysis Services", "Azure Monitor", "Azure Log Analytics"], answer: 3, explanation: "Azure Log Analytics는 Azure Monitor 로그 데이터의 중앙 리포지토리입니다. 다양한 소스에서 데이터를 수집하고 복잡한 쿼리를 사용하여 해당 데이터를 분석하고, 여러 리소스 간의 이벤트를 상호 연관시키는 데 사용됩니다." },
+            { id: 19, type: 'yesno', category: "클라우드 개념", question: "'인프라를 퍼블릭 클라우드에서 호스팅하는 조직은 자체 데이터 센터를 폐쇄할 수 있다.' 이 설명은 참입니까, 거짓입니까?", answer: true, explanation: "퍼블릭 클라우드를 사용하면 모든 물리적 인프라(서버, 네트워크 장비, 데이터 센터 시설 등)를 클라우드 제공업체(예: Microsoft Azure)가 소유하고 운영합니다. 따라서 조직은 자체 데이터 센터를 유지할 필요가 없어지고 이를 폐쇄할 수 있습니다." },
+            { id: 20, type: 'choice', category: "보안, 개인정보, 규정 준수 및 신뢰", question: "온프레미스 데이터 센터를 폐쇄하고 모든 네트워크 리소스를 Azure로 마이그레이션할 계획입니다. 마이그레이션 후 사용자에 대한 영향을 최소화하려면 어떻게 해야 합니까?", options: ["Azure Multi-Factor Authentication(MFA) 구현", "모든 Active Directory 사용자 계정을 Azure Active Directory(Azure AD)와 동기화", "모든 사용자에게 암호 변경 지시", "각 사용자에 대해 Azure AD에 게스트 사용자 계정 생성"], answer: 1, explanation: "온프레미스 Active Directory 계정을 Azure AD와 동기화하면 사용자는 기존의 사용자 이름과 암호를 그대로 사용하여 Azure 리소스 및 클라우드 애플리케이션에 로그인할 수 있습니다(Single Sign-On). 이는 사용자 경험의 변화를 최소화하는 가장 좋은 방법입니다." },
+            { id: 21, type: 'yesno', category: "Azure 가격 책정 및 지원", question: "Azure 구독과 새 구독 간에 가상 머신을 이동할 수 있습니까?", answer: true, options: ["아니요, 이동할 수 없습니다.", "예, 이동할 수 있습니다."], explanation: "Azure 리소스(가상 머신 포함)는 다른 리소스 그룹이나 다른 구독으로 이동할 수 있습니다. 이는 리소스 관리를 유연하게 만듭니다." },
+            { id: 22, type: 'choice', category: "Azure 가격 책정 및 지원", question: "Azure 평가판 계정이 만료된 후에도 계속해서 수행할 수 있는 작업은 무엇입니까?", options: ["새 Azure AD 사용자 계정 생성", "기존 가상 머신 시작", "Azure에 저장된 데이터에 액세스", "Azure Portal에 액세스"], answer: 3, explanation: "평가판이 만료되면 대부분의 리소스는 비활성화되지만, 일반적으로 관리 작업(예: 데이터 다운로드)을 위해 일정 기간 동안 Azure Portal에 계속 액세스할 수 있습니다. 하지만 새 리소스를 만들거나 기존 리소스를 시작할 수는 없습니다." },
+            { id: 23, type: 'yesno', category: "클라우드 개념", question: "'Azure는 자본 지출(CapEx)과 운영 지출(OpEx) 사이의 유연성을 제공한다.' 이 설명은 참입니까, 거짓입니까?", answer: true, explanation: "클라우드 컴퓨팅의 핵심 이점 중 하나입니다. 온프레미스처럼 물리적 인프라에 미리 투자(CapEx)할 수도 있고, 사용한 만큼만 비용을 지불하는 모델(OpEx)을 선택할 수도 있어 재무적 유연성을 제공합니다." },
+            { id: 24, type: 'choice', category: "핵심 Azure 서비스", question: "코드를 배포하기 위한 통합 솔루션을 제공하는 서비스는 무엇입니까?", options: ["Azure Advisor", "Azure Cognitive Services", "Azure Application Insights", "Azure DevOps"], answer: 3, explanation: "Azure DevOps는 계획, 개발, 제공 및 운영을 포함한 전체 소프트웨어 개발 수명 주기를 지원하는 서비스 모음입니다. CI/CD 파이프라인(Azure Pipelines)을 통해 코드 배포를 자동화하는 통합 솔루션을 제공합니다." },
+            { id: 25, type: 'yesno', category: "Azure 가격 책정 및 지원", question: "'Azure 서비스는 비공개 미리 보기(private preview)에서 공개 미리 보기(public preview)로, 그 다음 일반 공급(GA)으로 출시된다.' 이 설명은 참입니까, 거짓입니까?", answer: true, explanation: "일반적으로 Azure 서비스는 제한된 고객 그룹을 대상으로 하는 비공개 미리 보기, 모든 고객이 사용해 볼 수 있는 공개 미리 보기 단계를 거쳐 공식적으로 지원되는 일반 공급(GA) 상태로 출시됩니다." },
+            { id: 26, type: 'choice', category: "핵심 Azure 서비스", question: "클라우드 인프라에 객체를 배포하고 Azure 환경 전반에 걸쳐 일관성을 구현하기 위한 공통 플랫폼을 제공하는 것은 무엇입니까?", options: ["리소스 그룹", "Azure Resource Manager (ARM)", "관리 그룹", "Azure Policy"], answer: 1, explanation: "Azure Resource Manager(ARM)는 Azure의 배포 및 관리 서비스입니다. 모든 Azure 리소스의 생성, 업데이트, 삭제를 처리하는 일관된 관리 계층을 제공하며, 템플릿을 통해 인프라를 코드로(IaC) 배포할 수 있습니다." },
+            { id: 27, type: 'choice', category: "클라우드 개념", question: "SaaS(Software as a Service) 솔루션을 구현할 때, 사용자의 책임은 무엇입니까?", options: ["고가용성 구성", "확장성 규칙 정의", "SaaS 솔루션 설치", "SaaS 솔루션 구성"], answer: 3, explanation: "SaaS 모델에서는 인프라, 플랫폼, 소프트웨어 설치 및 유지 관리를 모두 클라우드 제공업체가 담당합니다. 사용자는 제공된 소프트웨어를 자신의 요구에 맞게 구성(데이터, 사용자 액세스 설정 등)하고 사용하는 책임을 집니다." },
+            { id: 28, type: 'yesno', category: "Azure 가격 책정 및 지원", question: "'하나의 Microsoft 계정을 사용하여 여러 Azure 구독을 관리할 수 있다.' 이 설명은 참입니까, 거짓입니까?", answer: true, explanation: "하나의 계정(예: Azure AD 사용자)은 여러 구독에 대한 권한을 가질 수 있으며, 이를 통해 여러 구독의 리소스를 중앙에서 관리할 수 있습니다." },
+            { id: 29, type: 'hotspot', category: "핵심 Azure 서비스", question: "다음 각 설명에 대해, 설명이 참이면 '예(Yes)', 그렇지 않으면 '아니요(No)'를 선택하세요.", statements: [ "Azure Advisor는 Azure AD (Azure Active Directory) 환경의 보안을 개선하는 방법에 대한 권장 사항을 제공합니다.", "Azure Advisor는 Azure 가상 머신 실행 비용을 줄이는 방법에 대한 권장 사항을 제공합니다.", "Azure Advisor는 Azure 가상 머신에서 네트워크 설정을 구성하는 방법에 대한 권장 사항을 제공합니다." ], answers: [true, true, false], explanation: "1. 예: Advisor는 Defender for Cloud와 통합되어 구독 소유자에 대한 MFA 활성화(AD 기능)를 권장합니다. \n2. 예: 비용 최적화는 Advisor의 핵심 기능입니다. \n3. 아니요: Advisor는 '구성 방법'이 아닌 '무엇을 할지'를 권장합니다." },
+            { id: 30, type: 'yesno', category: "보안, 개인정보, 규정 준수 및 신뢰", question: "'Azure Multi-Factor Authentication(MFA)는 관리자 및 비관리자 사용자 계정에 모두 요구될 수 있다.' 이 설명은 참입니까, 거짓입니까?", answer: true, explanation: "Azure MFA는 모든 Azure AD 사용자에게 적용할 수 있습니다. 특히 권한이 높은 관리자 계정에는 MFA를 필수로 설정하는 것이 강력히 권장되지만, 일반 사용자 계정의 보안을 강화하기 위해서도 널리 사용됩니다." },
+            { id: 31, type: 'choice', category: "핵심 Azure 서비스", question: "과거의 훈련 데이터를 사용하여 높은 확률의 예측을 제공하는 서비스는 무엇입니까?", options: ["Azure Machine Learning", "Azure IoT Hub", "Azure AI Bot", "Azure Functions"], answer: 0, explanation: "Azure Machine Learning은 데이터를 사용하여 미래의 행동, 결과 및 추세를 예측하는 모델을 구축, 학습 및 배포하는 서비스입니다. 즉, 과거 데이터를 기반으로 예측을 제공합니다." },
+            { id: 32, type: 'choice', category: "핵심 Azure 서비스", question: "서버리스 컴퓨팅 기능을 제공하는 서비스는 무엇입니까?", options: ["Azure Machine Learning", "Azure IoT Hub", "Azure AI Bot", "Azure Functions"], answer: 3, explanation: "Azure Functions는 인프라를 명시적으로 프로비저닝하거나 관리할 필요 없이 이벤트에 의해 트리거되는 코드를 실행할 수 있는 서버리스 컴퓨팅 서비스입니다." },
+            { id: 33, type: 'yesno', category: "Azure 가격 책정 및 지원", question: "유료 Azure 서비스에 대해 보장되는 서비스 수준 계약(SLA) 가동 시간은 최소 99.9%이다. 이 설명은 참입니까, 거짓입니까?", answer: true, explanation: "대부분의 유료 Azure 서비스는 최소 99.9%의 SLA를 제공하며, 특정 구성(예: 가용성 영역 사용)을 통해 99.99% 이상의 더 높은 SLA를 달성할 수 있습니다." },
+            { id: 34, type: 'yesno', category: "핵심 Azure 서비스", question: "단일 리소스 그룹에 배포된 모든 Azure 리소스는 동일한 Azure 지역을 공유해야 한다. 이 설명은 참입니까, 거짓입니까?", answer: false, explanation: "리소스 그룹 자체에는 지역이 있지만, 그 안에 포함된 리소스들은 서로 다른 지역에 위치할 수 있습니다. 하지만 관리의 편의성을 위해 관련된 리소스는 같은 지역에 두는 것이 일반적입니다." },
+            { id: 35, type: 'yesno', category: "핵심 Azure 서비스", question: "리소스 그룹에 태그를 할당하면 해당 리소스 그룹의 모든 Azure 리소스에 동일한 태그가 할당된다. 이 설명은 참입니까, 거짓입니까?", answer: false, explanation: "태그는 상속되지 않습니다. 리소스 그룹에 태그를 적용해도 그룹 내의 개별 리소스에는 해당 태그가 자동으로 적용되지 않습니다. 각 리소스에 개별적으로 태그를 지정해야 합니다." },
+            { id: 36, type: 'yesno', category: "핵심 Azure 서비스", question: "리소스 그룹에 권한을 설정하면 해당 리소스 그룹의 모든 Azure 리소스는 해당 권한을 상속받는다. 이 설명은 참입니까, 거짓입니까?", answer: true, explanation: "Azure의 RBAC(역할 기반 액세스 제어)는 계층적입니다. 상위 범위(예: 관리 그룹, 구독, 리소스 그룹)에서 부여된 권한은 하위 범위(예: 리소스 그룹 내의 리소스)로 상속됩니다." },
+            { id: 37, type: 'choice', category: "클라우드 개념", question: "퍼블릭 클라우드의 두 가지 특징은 무엇입니까? (2개 선택)", options: ["전용 하드웨어", "안전하지 않은 연결", "제한된 스토리지", "측정된 가격 책정(계량)", "셀프 서비스 관리"], answer: [3, 4], explanation: "퍼블릭 클라우드는 사용한 만큼만 비용을 지불하는 측정된 가격 책정(metered pricing) 모델을 사용하며, 사용자가 웹 포털 등을 통해 직접 리소스를 프로비저닝하고 관리하는 셀프 서비스 관리 방식을 제공하는 것이 주요 특징입니다." },
+            { id: 38, type: 'hotspot', category: "핵심 Azure 서비스", question: "다음 각 컴퓨터에서 모든 주요 Azure 관리 도구(Azure Portal, Azure CLI, Azure PowerShell)를 사용할 수 있는지 식별하세요.", statements: ["Computer1: Windows 10", "Computer2: Ubuntu", "Computer3: MacOS Mojave"], answers: [true, true, true], explanation: "세 운영체제(Windows, Linux, macOS) 모두 웹 기반 Portal, 크로스플랫폼 Azure CLI, 그리고 .NET 기반의 Azure PowerShell을 모두 지원하므로 모든 컴퓨터에서 세 가지 도구를 모두 사용할 수 있습니다." },
+            { id: 39, type: 'choice', category: "핵심 Azure 서비스", question: "회사의 여러 사업부에서 각각 20개의 동일한 유형의 Azure 리소스를 필요로 합니다. 리소스 생성을 자동화하기 위해 어떤 솔루션을 추천해야 합니까?", options: ["Azure Resource Manager (ARM) 템플릿", "가상 머신 확장 집합", "Azure API Management 서비스", "관리 그룹"], answer: 0, explanation: "ARM 템플릿은 인프라를 코드로(IaC) 정의하는 JSON 파일입니다. 이를 사용하면 동일한 구성의 리소스 그룹을 반복적으로, 일관되게, 그리고 자동으로 배포할 수 있어 이러한 시나리오에 가장 적합합니다." },
+            { id: 40, type: 'choice', category: "클라우드 개념", question: "수요에 따라 컴퓨팅 리소스를 자동으로 늘리거나 줄이는 클라우드의 능력을 무엇이라고 합니까?", options: ["확장성 (Scalability)", "탄력성 (Elasticity)", "민첩성 (Agility)", "내결함성 (Fault Tolerance)"], answer: 1, explanation: "탄력성(Elasticity)은 워크로드의 변화에 따라 리소스를 동적으로, 자동으로 추가하거나 제거하는 능력입니다. 예를 들어, 트래픽이 급증할 때 자동으로 VM 인턴스를 늘리고, 트래픽이 줄면 다시 줄여 비용을 최적화합니다." },
+            { id: 41, type: 'choice', category: "클라우드 개념", question: "클라우드 제공업체가 하드웨어 및 운영 체제를 관리하고, 사용자는 애플리케이션과 데이터만 관리하는 클라우드 서비스 모델은 무엇입니까?", options: ["IaaS (Infrastructure as a Service)", "PaaS (Platform as a Service)", "SaaS (Software as a Service)", "FaaS (Function as a Service)"], answer: 1, explanation: "PaaS(Platform as a Service) 모델에서 클라우드 제공업체는 OS, 미들웨어, 런타임 등을 포함한 개발 플랫폼을 제공합니다. 개발자는 인프라 관리에 신경 쓸 필요 없이 애플리케이션 개발과 배포에만 집중할 수 있습니다." },
+            { id: 42, type: 'choice', category: "클라우드 개념", question: "Microsoft 365 (Office 365)는 어떤 유형의 클라우드 서비스 모델에 해당합니까?", options: ["IaaS", "PaaS", "SaaS", "하이브리드 (Hybrid)"], answer: 2, explanation: "SaaS(Software as a Service)는 클라우드 제공업체가 소프트웨어 애플리케이션을 호스팅하고 인터넷을 통해 사용자에게 제공하는 모델입니다. Microsoft 365가 대표적인 예입니다." },
+            { id: 43, type: 'choice', category: "클라우드 개념", question: "조직이 자체 데이터 센터와 퍼블릭 클라우드를 함께 사용하여 워크로드를 공유하는 클라우드 배포 모델은 무엇입니까?", options: ["프라이빗 클라우드 (Private Cloud)", "퍼블릭 클라우드 (Public Cloud)", "하이브리드 클라우드 (Hybrid Cloud)", "커뮤니티 클라우드 (Community Cloud)"], answer: 2, explanation: "하이브리드 클라우드는 프라이빗 클라우드(온프레미스)와 퍼블릭 클라우드를 결합하여 데이터와 애플리케이션을 두 환경 간에 공유할 수 있는 유연성을 제공합니다." },
+            { id: 44, type: 'choice', category: "핵심 Azure 서비스", question: "Azure에서 IaaS(Infrastructure as a Service)를 대표하는 핵심 컴퓨팅 서비스는 무엇입니까?", options: ["Azure Functions", "Azure App Service", "Azure Virtual Machines (VM)", "Azure SQL Database"], answer: 2, explanation: "Azure Virtual Machines(VM)는 Azure의 대표적인 IaaS 서비스로, 사용자에게 운영 체제를 포함한 완전한 가상화된 컴퓨팅 환경을 제공하여 최대의 제어 권한을 부여합니다." },
+            { id: 45, type: 'choice', category: "핵심 Azure 서비스", question: "Docker 컨테이너를 오케스트레이션하고 관리하기 위한 Azure 서비스는 무엇입니까?", options: ["Azure Kubernetes Service (AKS)", "Azure Container Instances (ACI)", "Azure App Service", "Azure Virtual Machines"], answer: 0, explanation: "AKS(Azure Kubernetes Service)는 컨테이너화된 애플리케이션의 배포, 확장 및 관리를 자동화하는 완전 관리형 Kubernetes 서비스입니다." },
+            { id: 46, type: 'choice', category: "Azure 관리 및 거버넌스", question: "Azure 리소스의 성능 및 상태에 대한 데이터를 수집, 분석하고 조치를 취하는 서비스는 무엇입니까?", options: ["Azure Advisor", "Azure Monitor", "Azure Service Health", "Microsoft Defender for Cloud"], answer: 1, explanation: "Azure Monitor는 애플리케이션 및 인프라의 원격 분석 데이터를 수집하여 가용성과 성능을 극대화하는 포괄적인 솔루션입니다. 메트릭, 로그 등을 수집하고 분석하여 문제 발생 시 경고를 보낼 수 있습니다." },
+            { id: 47, type: 'choice', category: "Azure 관리 및 거버넌스", question: "Azure 리소스에 대한 모범 사례 권장 사항을 제공하여 고가용성, 보안, 성능 및 비용을 최적화하도록 돕는 서비스는 무엇입니까?", options: ["Azure Policy", "Azure Advisor", "Azure Blueprints", "Azure Monitor"], answer: 1, explanation: "Azure Advisor는 사용자의 Azure 배포를 분석하고, 리소스 구성 및 사용량 원격 분석을 기반으로 고가용성, 보안, 성능, 비용 효율성을 개선하기 위한 개인화된 모범 사례 권장 사항을 제공합니다." },
+            { id: 48, type: 'choice', category: "Azure 가격 책정 및 지원", question: "온프레미스 워크로드를 Azure로 마이그레이션할 때 예상되는 총 소유 비용(TCO) 절감액을 추정하는 데 사용되는 도구는 무엇입니까?", options: ["가격 계산기 (Pricing Calculator)", "Azure Cost Management", "TCO 계산기 (TCO Calculator)", "Azure Migrate"], answer: 2, explanation: "총 소유 비용(TCO) 계산기는 온프레미스 인프라를 실행하는 데 드는 비용과 Azure에서 동일한 워크로드를 실행하는 데 드는 비용을 비교하여 잠재적인 비용 절감액을 추정하는 데 도움이 됩니다." },
+            { id: 49, type: 'choice', category: "Azure 관리 및 거버넌스", question: "Azure에서 ID 및 액세스 관리 서비스를 제공하는 것은 무엇입니까?", options: ["Microsoft Defender for Cloud", "Azure Active Directory (Azure AD)", "Azure Key Vault", "Azure Information Protection"], answer: 1, explanation: "Azure Active Directory(Azure AD)는 Microsoft의 클라우드 기반 ID 및 액세스 관리 서비스입니다. 직원이 Microsoft 365, Azure Portal 및 수천 개의 다른 SaaS 애플리케이션에 로그인하고 액세스하는 데 도움이 됩니다." },
+            { id: 50, type: 'choice', category: "Azure 관리 및 거버넌스", question: "Azure 환경의 보안 상태를 강화하고 위협으로부터 보호하는 통합 인프라 보안 관리 시스템은 무엇입니까?", options: ["Microsoft Sentinel", "Microsoft Defender for Cloud", "Azure Firewall", "Azure DDoS Protection"], answer: 1, explanation: "Microsoft Defender for Cloud는 클라우드 보안 상태 관리(CSPM) 및 클라우드 워크로드 보호(CWP)를 위한 도구입니다. Azure, 온프레미스, 멀티 클라우드 환경 전반에서 보안 취약점을 찾고, 위협 방어를 강화하며, 보안 관리를 간소화하는 데 도움이 됩니다." },
+
+            // New Pool (20 questions) - Questions 51-70
+            { id: 51, type: 'choice', category: "보안, 개인정보, 규정 준수 및 신뢰", question: "다음 중 Azure Multi-Factor Authentication(MFA)의 유효한 방법이 아닌 것은 무엇입니까?", options: ["Microsoft Authenticator 앱 알림", "여권 번호", "등록된 전화로의 음성 통화", "스마트폰으로 전송된 SMS 코드"], answer: 1, explanation: "Azure MFA는 Microsoft Authenticator 앱, SMS, 음성 통화, OATH 하드웨어 토큰 등 다양한 인증 방법을 지원하지만, 사진 신분증이나 여권 번호와 같은 개인 식별 정보는 인증 방법으로 사용하지 않습니다." },
+            { id: 52, type: 'choice', category: "클라우드 개념", question: "서버, 스토리지, 네트워킹과 같은 기본 컴퓨팅 리소스만 제공하고, 사용자가 운영체제부터 애플리케이션까지 모든 것을 관리해야 하는 클라우드 서비스 모델은 무엇입니까?", options: ["IaaS", "PaaS", "SaaS", "FaaS"], answer: 0, explanation: "IaaS(Infrastructure as a Service)는 가장 기본적인 클라우드 서비스 모델로, 가상화된 인프라 리소스를 제공합니다. 사용자는 OS, 미들웨어, 애플리케이션 데이터를 직접 설치, 구성, 관리해야 합니다." },
+            { id: 53, type: 'choice', category: "Azure 가격 책정 및 지원", question: "전화나 이메일을 통해 지원 엔지니어에게 액세스할 수 있는 옵션을 제공하는 가장 낮은 등급의 Azure 지원 플랜은 무엇입니까?", options: ["기본 (Basic)", "개발자 (Developer)", "표준 (Standard)", "프로페셔널 디렉트 (Professional Direct)"], answer: 2, explanation: "표준(Standard) 지원 플랜부터 전화 및 이메일을 통한 24/7 기술 지원이 제공됩니다. 개발자 플랜은 업무 시간 중 이메일 지원만 제공하며, 기본 플랜은 기술 지원을 포함하지 않습니다." },
+            { id: 54, type: 'choice', category: "핵심 Azure 서비스", question: "VM1이라는 가상 머신이 인터넷에서 HTTP를 통해 액세스할 수 있도록 해야 합니다. 어떤 것을 수정해야 합니까?", options: ["DDoS 보호 계획", "Azure Traffic Manager 프로필", "네트워크 보안 그룹 (NSG)", "Azure Policy"], answer: 2, explanation: "네트워크 보안 그룹(NSG)은 가상 네트워크의 리소스에 대한 인바운드 및 아웃바운드 네트워크 트래픽을 필터링하는 데 사용됩니다. HTTP(포트 80) 트래픽을 허용하는 인바운드 보안 규칙을 NSG에 추가해야 합니다." },
+            { id: 55, type: 'choice', category: "Azure 관리 및 거버넌스", question: "Azure Cloud Shell의 두 가지 특징은 무엇입니까? (2개 선택)", options: ["Azure CLI만 지원", "별도의 설치가 필요 없음", "로컬 컴퓨터의 리소스만 사용", "Bash 및 PowerShell 환경 제공", "오프라인에서 사용 가능"], answer: [1, 3], explanation: "Azure Cloud Shell은 브라우저에서 직접 액세스할 수 있는 대화형 셸 환경으로, 별도의 설치가 필요 없습니다. 사용자의 선택에 따라 Bash 또는 PowerShell 환경을 제공합니다." },
+            { id: 56, type: 'choice', category: "핵심 Azure 서비스", question: "대규모 병렬 처리(MPP) 아키텍처를 사용하여 페타바이트 규모의 데이터를 처리하고 분석하는 데 최적화된 Azure 서비스는 무엇입니까?", options: ["Azure SQL Database", "Azure Cosmos DB", "Azure Synapse Analytics", "Azure Databricks"], answer: 2, explanation: "Azure Synapse Analytics는 엔터프라이즈 데이터 웨어하우징과 빅데이터 분석을 결합한 통합 분석 서비스입니다. MPP 아키텍처를 기반으로 하여 대규모 데이터에 대한 복잡한 쿼리를 빠르게 수행할 수 있습니다." },
+            { id: 57, type: 'choice', category: "보안, 개인정보, 규정 준수 및 신뢰", question: "Azure에서 암호, 암호화 키, 인증서를 안전하게 저장하고 관리하는 서비스는 무엇입니까?", options: ["Azure Storage", "Azure Active Directory", "Azure Key Vault", "Azure Information Protection"], answer: 2, explanation: "Azure Key Vault는 클라우드 애플리케이션 및 서비스에서 사용하는 암호화 키와 암호를 보호하는 서비스입니다. 이를 통해 민감한 정보를 코드에 직접 저장하지 않고 안전하게 관리할 수 있습니다." },
+            { id: 58, type: 'choice', category: "클라우드 개념", question: "IT 인프라 비용을 자본 지출(CapEx)에서 운영 지출(OpEx)로 전환할 때의 주요 이점은 무엇입니까?", options: ["세금 감면 혜택", "초기 대규모 투자 비용 감소", "IT 자산에 대한 완전한 소유권", "장기적인 비용 예측 용이"], answer: 1, explanation: "OpEx 모델을 채택하면 값비싼 하드웨어를 미리 구매하고 설치하는 대신, 사용한 서비스에 대해서만 월별 또는 연간 비용을 지불하게 됩니다. 이는 초기 자본 지출을 크게 줄여줍니다." },
+            { id: 59, type: 'choice', category: "Azure 관리 및 거버넌스", question: "여러 Azure 구독을 하나의 관리 단위로 묶어 정책 및 액세스 제어를 일괄적으로 적용할 수 있는 계층 구조는 무엇입니까?", options: ["리소스 그룹", "관리 그룹", "구독 그룹", "Azure 테넌트"], answer: 1, explanation: "관리 그룹(Management Groups)은 구독 위에 있는 관리 수준을 제공합니다. 여러 구독을 관리 그룹에 포함시켜 거버넌스 제어(예: 정책, RBAC)를 상속 구조로 효율적으로 적용할 수 있습니다." },
+            { id: 60, type: 'choice', category: "핵심 Azure 서비스", question: "온프레미스 네트워크와 Azure 가상 네트워크 간에 공용 인터넷을 통하지 않는 전용 개인 연결을 설정하는 서비스는 무엇입니까?", options: ["VPN Gateway", "Azure ExpressRoute", "VNet Peering", "Azure Bastion"], answer: 1, explanation: "Azure ExpressRoute는 연결 공급자를 통해 온프레미스 네트워크를 Microsoft 클라우드로 확장하는 개인 연결을 설정합니다. 공용 인터넷을 경유하지 않으므로 VPN보다 안정적이고 빠르며 대기 시간이 짧습니다." },
+            { id: 61, type: 'choice', category: "Azure 가격 책정 및 지원", question: "특정 Azure 서비스 구성을 배포할 때 예상되는 월별 비용을 추정하는 데 가장 적합한 도구는 무엇입니까?", options: ["TCO 계산기", "Azure Advisor", "가격 계산기", "Azure Cost Management"], answer: 2, explanation: "Azure 가격 계산기(Pricing Calculator)를 사용하면 원하는 Azure 제품, 구성, 지역 등을 선택하여 예상 월별 비용을 미리 계산해볼 수 있습니다. 이는 예산 계획에 매우 유용합니다." },
+            { id: 62, type: 'choice', category: "보안, 개인정보, 규정 준수 및 신뢰", question: "Azure 환경의 보안 취약점을 식별하고, 위협 방어를 강화하며, 보안 관리를 간소화하는 클라우드 보안 상태 관리(CSPM) 도구는 무엇입니까?", options: ["Microsoft Sentinel", "Microsoft Defender for Cloud", "Azure Firewall", "Azure DDoS Protection"], answer: 1, explanation: "Microsoft Defender for Cloud(이전 Azure Security Center)는 클라우드 보안 상태 관리(CSPM) 및 클라우드 워크로드 보호(CWP) 기능을 제공하는 핵심 서비스입니다." },
+            { id: 63, type: 'choice', category: "클라우드 개념", question: "애플리케이션의 일부 구성 요소에 장애가 발생하더라도 전체 시스템이 계속 작동할 수 있는 능력을 무엇이라고 합니까?", options: ["확장성 (Scalability)", "탄력성 (Elasticity)", "내결함성 (Fault Tolerance)", "민첩성 (Agility)"], answer: 2, explanation: "내결함성(Fault Tolerance)은 시스템의 일부에 오류가 발생해도 중단 없이 서비스를 계속 제공할 수 있는 능력입니다. 이는 하드웨어 또는 소프트웨어의 중복성을 통해 달성됩니다." },
+            { id: 64, type: 'choice', category: "핵심 Azure 서비스", question: "서로 다른 Azure 지역에 있는 두 개의 가상 네트워크(VNet)를 비공개로 연결하여 하나의 네트워크처럼 통신하게 하는 기술은 무엇입니까?", options: ["VPN Gateway", "VNet Peering", "Azure ExpressRoute", "글로벌 VNet 피어링 (Global VNet Peering)"], answer: 3, explanation: "글로벌 VNet 피어링은 서로 다른 Azure 지역에 있는 가상 네트워크를 연결하는 기술입니다. Microsoft 백본 네트워크를 통해 트래픽이 비공개로 라우팅되므로 안전하고 빠릅니다." },
+            { id: 65, type: 'choice', category: "Azure 관리 및 거버넌스", question: "Azure 리소스가 특정 명명 규칙을 따르도록 강제하거나, 특정 지역에만 리소스를 배포하도록 제한하는 데 사용되는 서비스는 무엇입니까?", options: ["Azure RBAC", "Azure Locks", "Azure Policy", "Azure Blueprints"], answer: 2, explanation: "Azure Policy는 조직의 표준을 적용하고 규정 준수를 평가하는 서비스입니다. 리소스 생성 및 구성에 대한 규칙(예: 명명 규칙, 허용된 위치)을 정의하고 강제할 수 있습니다." },
+            { id: 66, type: 'choice', category: "Azure 가격 책정 및 지원", question: "Azure 구독에 대한 서비스 수준 계약(SLA)이 99.95%일 때, 이는 무엇을 의미합니까?", options: ["데이터가 99.95%의 확률로 손실되지 않음을 보장", "서비스가 월별 약 22분 이하의 중단 시간을 가질 것으로 예상됨", "API 호출의 99.95%가 성공함을 보장", "지원 요청의 99.95%가 1시간 이내에 해결됨을 보장"], answer: 1, explanation: "SLA는 서비스의 가동 시간(Uptime)을 보장하는 백분율입니다. 99.95% SLA는 한 달(30일 기준) 동안 약 21.6분의 최대 허용 중단 시간을 의미합니다." },
+            { id: 67, type: 'choice', category: "핵심 Azure 서비스", question: "이미지, 비디오, 오디오 파일과 같은 대규모 비정형 데이터를 저장하는 데 가장 비용 효율적인 Azure 스토리지 솔루션은 무엇입니까?", options: ["Azure Blob Storage", "Azure File Storage", "Azure Disk Storage", "Azure Table Storage"], answer: 0, explanation: "Azure Blob Storage는 텍스트 및 이진 데이터와 같은 대규모 개체를 저장하도록 최적화된 객체 스토리지입니다. 미디어 파일, 백업, 데이터 아카이브 등 비정형 데이터를 저장하는 데 가장 적합하고 비용 효율적입니다." },
+            { id: 68, type: 'choice', category: "보안, 개인정보, 규정 준수 및 신뢰", question: "Azure에서 DDoS(분산 서비스 거부) 공격으로부터 가상 네트워크의 리소스를 보호하는 서비스는 무엇입니까?", options: ["Azure Firewall", "Network Security Group (NSG)", "Azure DDoS Protection", "Azure Application Gateway"], answer: 2, explanation: "Azure DDoS Protection은 대규모 DDoS 공격의 영향을 완화하도록 설계되었습니다. 기본적으로 모든 Azure 속성에 대해 기본 수준의 보호가 제공되며, 추가 기능을 위해 표준 계층을 활성화할 수 있습니다." },
+            { id: 69, type: 'choice', category: "클라우드 개념", question: "클라우드 컴퓨팅의 '공유 책임 모델'에서 SaaS(Software as a Service)를 사용할 때 고객이 책임져야 하는 것은 무엇입니까?", options: ["물리적 데이터 센터 보안", "운영 체제 업데이트", "데이터 및 액세스 관리", "네트워크 제어"], answer: 2, explanation: "SaaS 모델에서 클라우드 제공업체는 인프라부터 애플리케이션까지 대부분을 관리합니다. 고객의 가장 중요한 책임은 해당 서비스에 저장된 데이터와 해당 데이터에 액세스할 수 있는 사용자를 관리하고 보호하는 것입니다." },
+            { id: 70, type: 'choice', category: "Azure 관리 및 거버넌스", question: "Azure Portal, Azure CLI, PowerShell 등 모든 Azure 관리 도구에서 일관된 리소스 배포 및 관리 경험을 제공하는 기본 플랫폼은 무엇입니까?", options: ["Azure Resource Manager (ARM)", "Azure Service Fabric", "Azure Logic Apps", "Azure API Management"], answer: 0, explanation: "Azure Resource Manager(ARM)는 Azure의 배포 및 관리 서비스입니다. 모든 도구와 API가 ARM을 통해 상호 작용하므로, 어떤 도구를 사용하든 일관된 방식으로 리소스를 프로비저닝하고 관리할 수 있습니다." },
+            
+            // Final Pool (25 questions) - Questions 71-95
+            { id: 71, type: 'matching', category: "핵심 Azure 서비스", question: "왼쪽의 Azure 서비스를 오른쪽의 올바른 설명과 연결하세요.", options: ["Azure Advisor", "Azure Cognitive Services", "Azure Application Insights", "Azure DevOps"], targets: [ { id: 'devops', text: "코드를 배포하기 위한 통합 솔루션" }, { id: 'advisor', text: "Azure 환경을 개선하기 위한 지침 및 권장 사항을 제공하는 도구" }, { id: 'cognitive', text: "지능형 인공지능(AI) 애플리케이션을 구축하기 위한 간소화된 도구" }, { id: 'appinsights', text: "웹 애플리케이션을 모니터링" } ], answer: { "Azure Advisor": "advisor", "Azure Cognitive Services": "cognitive", "Azure Application Insights": "appinsights", "Azure DevOps": "devops" }, explanation: "Azure DevOps는 CI/CD를 포함한 개발 수명주기 관리, Advisor는 환경 최적화 권장, Cognitive Services는 사전 빌드된 AI 모델 제공, Application Insights는 APM(애플리케이션 성능 모니터링)을 담당합니다." },
+            { id: 72, type: 'choice', category: "보안, 개인정보, 규정 준수 및 신뢰", question: "Azure에서 특정 표준 및 규정(예: ISO 27001, PCI DSS)을 준수하는 리소스만 배포하도록 하는 가장 효과적인 방법은 무엇입니까?", options: ["Azure Advisor", "Azure Blueprints", "리소스 태그 지정", "네트워크 보안 그룹"], answer: 1, explanation: "Azure Blueprints는 조직의 표준, 패턴 및 요구 사항을 준수하는 클라우드 환경을 신속하게 배포하는 반복 가능한 방법을 제공합니다. 여기에는 RBAC, 정책, ARM 템플릿 등이 패키지로 포함되어 규정 준수 환경을 쉽게 구성할 수 있습니다." },
+            { id: 73, type: 'choice', category: "Azure 가격 책정 및 지원", question: "장기간(1년 또는 3년) 특정 가상 머신을 사용하기로 약정하여 종량제 가격 대비 상당한 비용을 절감할 수 있는 Azure 가격 책정 옵션은 무엇입니까?", options: ["Azure 하이브리드 혜택", "스팟 가격 책정", "예약 인스턴스 (Reserved Instances)", "개발/테스트 가격 책정"], answer: 2, explanation: "Azure 예약 인스턴스(RI)는 1년 또는 3년 약정을 통해 컴퓨팅 파워를 미리 예약하여 상당한 비용 절감 효과를 얻는 방법입니다. 일관된 워크로드에 가장 적합합니다." },
+            { id: 74, type: 'choice', category: "핵심 Azure 서비스", question: "DNS 기반 트래픽 부하 분산 장치로, 전역 Azure 지역에 걸쳐 트래픽을 최적으로 분산시키는 서비스는 무엇입니까?", options: ["Azure Load Balancer", "Azure Application Gateway", "Azure Front Door", "Azure Traffic Manager"], answer: 3, explanation: "Azure Traffic Manager는 DNS를 사용하여 사용자 트래픽을 전 세계 Azure 지역의 엔드포인트로 분산합니다. 성능, 지리적 위치, 가중치 등 다양한 라우팅 방법을 제공하여 고가용성 및 응답성을 향상시킵니다." },
+            { id: 75, type: 'choice', category: "클라우드 개념", question: "다음 중 하이브리드 클라우드 모델의 가장 적합한 사용 사례는 무엇입니까?", options: ["모든 IT 인프라를 클라우드로 즉시 이전하려는 스타트업", "데이터에 대한 완전한 물리적 제어가 필요한 정부 기관", "일부 데이터는 규정상 온프레미스에 유지하면서 클라우드의 확장성을 활용하려는 금융 기관", "웹 기반 소프트웨어만 사용하는 소규모 기업"], answer: 2, explanation: "하이브리드 클라우드는 규제 준수나 데이터 주권 문제로 인해 특정 데이터를 온프레미스에 보관해야 하지만, 동시에 퍼블릭 클라우드의 유연성, 확장성, 비용 효율성을 활용하고 싶을 때 이상적입니다." },
+            { id: 76, type: 'choice', category: "Azure 관리 및 거버넌스", question: "Azure 리소스에 대한 모든 생성, 업데이트, 삭제 작업을 기록하고, 작업의 주체, 시간, 상태를 확인할 수 있는 로그는 무엇입니까?", options: ["활동 로그 (Activity Log)", "진단 로그 (Diagnostic Logs)", "성능 카운터", "Azure AD 감사 로그"], answer: 0, explanation: "활동 로그는 구독 수준의 이벤트에 대한 인사이트를 제공하는 플랫폼 로그입니다. Azure 리소스에서 수행된 모든 쓰기 작업(PUT, POST, DELETE)을 기록하여 '무엇을, 누가, 언제' 수행했는지 보여줍니다." },
+            { id: 77, type: 'choice', category: "보안, 개인정보, 규정 준수 및 신뢰", question: "Azure Information Protection(AIP)의 주요 기능은 무엇입니까?", options: ["네트워크 트래픽 암호화", "저장된 데이터 암호화", "문서 및 이메일에 레이블을 지정하여 분류 및 보호", "사용자 ID 보호"], answer: 2, explanation: "Azure Information Protection(AIP)은 문서와 이메일에 레이블을 적용하여 분류하고 보호하는 클라우드 기반 솔루션입니다. 레이블은 콘텐츠에 따라 자동으로 또는 수동으로 적용될 수 있으며, 보호 조치(예: 암호화, 접근 제한)를 포함할 수 있습니다." },
+            { id: 78, type: 'choice', category: "핵심 Azure 서비스", question: "이벤트 기반 아키텍처에서 메시지를 안정적으로 전달하는 게시-구독(pub-sub) 모델을 구현하는 데 사용되는 Azure 서비스는 무엇입니까?", options: ["Azure Event Hubs", "Azure Service Bus", "Azure Queue Storage", "Azure Event Grid"], answer: 3, explanation: "Azure Event Grid는 이벤트 기반 아키텍처를 쉽게 구축할 수 있게 해주는 완전 관리형 이벤트 라우팅 서비스입니다. 게시-구독 모델을 사용하여 이벤트 소스와 이벤트 처리기를 분리하는 데 사용됩니다." },
+            { id: 79, type: 'choice', category: "Azure 가격 책정 및 지원", question: "Azure에서 리소스를 프로비저닝하지 않고도 무료로 사용할 수 있는 서비스는 무엇입니까?", options: ["Azure Virtual Machines", "Azure Cost Management + Billing", "Azure SQL Database", "Azure Storage 계정"], answer: 1, explanation: "Azure Cost Management + Billing은 Azure 지출을 모니터링, 제어 및 최적화하는 데 도움이 되는 무료 도구 모음입니다. 별도의 리소스를 프로비저닝할 필요 없이 모든 구독에서 사용할 수 있습니다." },
+            { id: 80, type: 'choice', category: "클라우드 개념", question: "새로운 애플리케이션을 신속하게 개발하고 배포할 수 있는 클라우드의 능력을 무엇이라고 합니까?", options: ["고가용성 (High Availability)", "민첩성 (Agility)", "내결함성 (Fault Tolerance)", "재해 복구 (Disaster Recovery)"], answer: 1, explanation: "민첩성(Agility)은 IT 리소스를 빠르고 효율적으로 프로비저닝하고 해제하여 비즈니스 요구 변화에 신속하게 대응할 수 있는 능력을 의미합니다. 이는 클라우드의 주요 비즈니스 이점 중 하나입니다." },
+            { id: 81, type: 'matching', category: "핵심 Azure 서비스", question: "왼쪽의 Azure 서비스를 오른쪽의 올바른 설명과 연결하세요.", options: ["Azure Databricks", "Azure Functions", "Azure App Service", "Azure Application Insights"], targets: [ { id: 'functions', text: "서버리스 코드를 위한 플랫폼 제공" }, { id: 'databricks', text: "머신 러닝을 위한 빅데이터 분석 서비스" }, { id: 'appinsights', text: "웹 앱의 이상 징후를 감지하고 진단" }, { id: 'appservice', text: "웹 앱 호스팅" } ], answer: { "Azure Functions": "functions", "Azure Databricks": "databricks", "Azure Application Insights": "appinsights", "Azure App Service": "appservice" }, explanation: "Azure Functions는 서버리스 코드 실행, Databricks는 Apache Spark 기반 분석, Application Insights는 APM, App Service는 관리형 웹 호스팅 플랫폼을 제공합니다." },
+            { id: 82, type: 'choice', category: "Azure 관리 및 거버넌스", question: "조직의 표준, 패턴 및 요구 사항을 준수하는 새로운 환경을 신속하게 배포하고 업데이트하기 위한 거버넌스 도구는 무엇입니까?", options: ["ARM 템플릿", "Azure Blueprints", "Azure Policy", "관리 그룹"], answer: 1, explanation: "Azure Blueprints는 ARM 템플릿, 정책 할당, 역할 할당 등을 하나의 패키지로 정의하여, 규정을 준수하는 새로운 환경을 반복적으로 배포하는 것을 자동화하는 서비스입니다." },
+            { id: 83, type: 'choice', category: "보안, 개인정보, 규정 준수 및 신뢰", question: "다음 중 '심층 방어(Defense in Depth)' 보안 전략의 예시로 가장 적절한 것은 무엇입니까?", options: ["하나의 강력한 방화벽만 사용", "모든 사용자에게 관리자 권한 부여", "물리적 보안, 네트워크 보안, ID 관리, 데이터 암호화 등 여러 계층의 보안 제어 적용", "정기적인 암호 변경만 강제"], answer: 2, explanation: "심층 방어는 단일 방어선이 뚫리더라도 다음 방어선이 공격을 늦추거나 막을 수 있도록 여러 계층의 독립적인 보안 제어를 적용하는 전략입니다." },
+            { id: 84, type: 'choice', category: "핵심 Azure 서비스", question: "온프레미스 파일 서버를 클라우드로 확장하거나 마이그레이션할 때, 기존 애플리케이션 변경 없이 SMB 프로토콜을 사용하여 액세스할 수 있는 Azure 스토리지는 무엇입니까?", options: ["Blob Storage", "Disk Storage", "File Storage", "Table Storage"], answer: 2, explanation: "Azure Files는 표준 SMB(서버 메시지 블록) 프로토콜을 통해 액세스할 수 있는 완전 관리형 클라우드 파일 공유를 제공하여, 온프레미스 파일 서버와 완벽하게 호환됩니다." },
+            { id: 85, type: 'choice', category: "Azure 가격 책정 및 지원", question: "Software Assurance가 있는 기존 Windows Server 및 SQL Server 라이선스를 사용하여 Azure에서 VM 및 SQL Database를 실행할 때 비용을 절감할 수 있는 혜택은 무엇입니까?", options: ["Azure 예약 인스턴스", "Azure 스팟 VM", "Azure 개발/테스트 가격 책정", "Azure 하이브리드 혜택"], answer: 3, explanation: "Azure 하이브리드 혜택(Hybrid Benefit)은 Software Assurance가 포함된 온프레미스 Windows Server 및 SQL Server 라이선스를 Azure로 가져와 가상 머신 및 데이터베이스 비용을 크게 절감할 수 있는 라이선싱 혜택입니다." },
+            { id: 86, type: 'choice', category: "클라우드 개념", question: "전 세계 여러 지역에 데이터 센터를 분산하여 사용자와 가까운 곳에서 서비스를 제공하고, 지역적 장애에 대한 복원력을 높이는 클라우드 아키텍처의 특징은 무엇입니까?", options: ["부하 분산", "지리적 분산 (Geo-distribution)", "자동 확장", "서버리스 컴퓨팅"], answer: 1, explanation: "지리적 분산은 전 세계적으로 분산된 데이터 센터 네트워크를 활용하여 대기 시간을 줄이고, 특정 지역의 재해나 정전 발생 시 다른 지역에서 서비스를 계속 제공하여 고가용성과 재해 복구를 지원하는 능력입니다." },
+            { id: 87, type: 'choice', category: "보안, 개인정보, 규정 준수 및 신뢰", question: "Azure 환경에서 발생하는 보안 경고 및 위협을 수집, 탐지, 분석하고 대응하는 클라우드 네이티브 SIEM(보안 정보 및 이벤트 관리) 서비스는 무엇입니까?", options: ["Microsoft Defender for Cloud", "Azure Monitor", "Microsoft Sentinel", "Azure Network Watcher"], answer: 2, explanation: "Microsoft Sentinel은 클라우드 규모에서 지능적인 보안 분석 및 위협 인텔리전스를 제공하는 확장 가능한 SIEM 및 SOAR(보안 오케스트레이션, 자동화 및 대응) 솔루션입니다." },
+            { id: 88, type: 'matching', category: "보안, 개인정보, 규정 준수 및 신뢰", question: "왼쪽의 용어를 오른쪽의 올바른 설명과 연결하세요.", options: ["Azure Government", "GDPR", "ISO", "NIST"], targets: [ { id: 'iso', text: "모든 산업에 걸쳐 국제 표준을 정의하는 조직" }, { id: 'nist', text: "미국 정부에서 사용하는 표준을 정의하는 조직" }, { id: 'gdpr', text: "데이터 개인 정보 보호 및 데이터 보호를 규제하는 유럽 정책" }, { id: 'gov', text: "미국의 연방 및 주 기관을 위한 전용 퍼블릭 클라우드" } ], answer: { "ISO": "iso", "NIST": "nist", "GDPR": "gdpr", "Azure Government": "gov" }, explanation: "ISO는 국제표준화기구, NIST는 미국 국립표준기술연구소, GDPR은 유럽 일반 데이터 보호 규정, Azure Government는 미국 정부 전용 클라우드입니다." },
+            { id: 89, type: 'choice', category: "핵심 Azure 서비스", question: "여러 가상 머신에 걸쳐 워크로드를 자동으로 생성하고 관리하여 수요에 따라 VM 수를 조정(확장 또는 축소)하는 Azure 컴퓨팅 서비스는 무엇입니까?", options: ["가용성 집합 (Availability Sets)", "가상 머신 확장 집합 (VM Scale Sets)", "Azure Batch", "Azure App Service"], answer: 1, explanation: "가상 머신 확장 집합(VMSS)을 사용하면 동일한 구성의 VM 그룹을 만들고 관리할 수 있습니다. 수요나 정의된 일정에 따라 VM 인스턴스 수를 자동으로 늘리거나 줄일 수 있어 탄력적인 애플리케이션을 구축하는 데 이상적입니다." },
+            { id: 90, type: 'choice', category: "Azure 관리 및 거버넌스", question: "조직에서 Azure를 사용하는 방식에 대한 정보를 제공하고, 규정 준수 및 개인 정보 보호에 대한 Microsoft의 약속을 문서화하는 리소스는 무엇입니까?", options: ["Azure Portal", "Microsoft 신뢰 센터 (Trust Center)", "Azure 가격 계산기", "Azure 서비스 상태"], answer: 1, explanation: "Microsoft 신뢰 센터는 Microsoft 제품 및 서비스가 보안, 개인 정보 보호, 규정 준수 및 투명성에 대한 표준을 어떻게 충족하는지에 대한 정보를 제공하는 중앙 집중식 리소스입니다." },
+            { id: 91, type: 'choice', category: "Azure 가격 책정 및 지원", question: "Azure 구독에 문제가 발생했을 때, Microsoft에 지원 요청을 제출하는 가장 일반적인 방법은 무엇입니까?", options: ["소셜 미디어에 게시", "Azure Portal에서 지원 요청 생성", "Microsoft 영업 담당자에게 이메일 보내기", "가장 가까운 Microsoft 사무실 방문"], answer: 1, explanation: "Azure Portal 내의 'Help + support' 블레이드는 기술, 청구 및 구독 관리 지원을 위한 지원 요청을 생성하는 공식적이고 효율적인 방법입니다." },
+            { id: 92, type: 'choice', category: "클라우드 개념", question: "다음 중 프라이빗 클라우드의 주요 특징은 무엇입니까?", options: ["인터넷을 통해 누구나 액세스 가능", "사용한 만큼만 비용 지불 모델", "단일 조직에서 독점적으로 사용하는 인프라", "무한한 확장성"], answer: 2, explanation: "프라이빗 클라우드는 단일 비즈니스 또는 조직 전용으로 운영되는 클라우드 컴퓨팅 환경입니다. 조직의 자체 데이터 센터 또는 타사에서 호스팅될 수 있으며, 더 높은 수준의 제어 및 보안을 제공합니다." },
+            { id: 93, type: 'choice', category: "보안, 개인정보, 규정 준수 및 신뢰", question: "특정 사용자에게 Azure 리소스에 대한 특정 역할(예: 'Virtual Machine Contributor')을 부여하여 최소 권한 원칙을 구현하는 Azure 기능은 무엇입니까?", options: ["Azure Policy", "Azure Locks", "역할 기반 액세스 제어 (RBAC)", "Azure AD 조건부 액세스"], answer: 2, explanation: "RBAC(역할 기반 액세스 제어)는 Azure 리소스에 대한 세분화된 액세스 관리를 제공합니다. 사용자에게 작업을 수행하는 데 필요한 최소한의 권한만 부여함으로써 보안을 강화합니다." },
+            { id: 94, type: 'choice', category: "핵심 Azure 서비스", question: "코드나 스크립트를 실행하기 위해 가상 머신이나 컨테이너를 명시적으로 프로비저닝할 필요가 없는 컴퓨팅 모델을 무엇이라고 합니까?", options: ["IaaS (Infrastructure as a Service)", "서버리스 컴퓨팅 (Serverless Computing)", "가상화 (Virtualization)", "PaaS (Platform as a Service)"], answer: 1, explanation: "서버리스 컴퓨팅은 클라우드 제공업체가 인프라 관리를 완전히 처리하고, 이벤트에 대한 응답으로 코드를 실행하는 모델입니다. Azure Functions와 Azure Logic Apps가 대표적인 예입니다." },
+            { id: 95, type: 'choice', category: "Azure 관리 및 거버넌스", question: "청구 목적으로 리소스를 그룹화하거나, 특정 환경(예: 'Production', 'Development')에 속한 리소스를 식별하는 데 사용되는 메타데이터 요소는 무엇입니까?", options: ["리소스 그룹", "관리 그룹", "태그 (Tags)", "Azure Policy"], answer: 2, explanation: "태그는 키-값 쌍으로 구성된 메타데이터로, Azure 리소스를 논리적으로 구성하고 식별하는 데 사용됩니다. 비용 추적, 환경 식별, 자동화 등 다양한 관리 목적에 활용될 수 있습니다." },
+
+            // Latest Dump Pool (New questions start from ID 96)
+            { id: 96, category: "Azure 스토리지", type: 'choice', question: "회사는 로스앤젤레스와 뉴욕에 데이터 센터를 보유하고 있으며, 사이트 복원력을 위해 지리적으로 클러스터링된 사이트로 구성 중입니다. 다음 요구 사항을 충족하는 Azure 스토리지 중복 옵션을 추천해야 합니다:\n- 데이터는 여러 노드에 저장되어야 합니다.\n- 데이터는 별도의 지리적 위치에 있는 노드에 저장되어야 합니다.\n- 데이터는 기본 위치뿐만 아니라 보조 위치에서도 읽을 수 있어야 합니다.", options: ["Geo-redundant storage (GRS)", "Read-access geo-redundant storage (RA-GRS)", "Zone-redundant storage (ZRS)", "Locally redundant storage (LRS)"], answer: 1, explanation: "RA-GRS(읽기 액세스 지리 중복 스토리지)는 기본 지역과 다른 보조 지역에 데이터를 복제하며, 평상시에도 보조 지역의 데이터에 대한 읽기 액세스를 제공합니다. 이 '읽기 액세스' 기능이 문제의 핵심 요구사항을 충족합니다." },
+            { id: 97, category: "Azure 가격 책정 및 지원", type: 'yesno', question: "회사는 '기본(Basic)' 지원 플랜을 사용 중이며, Microsoft에 Azure 환경 설계 평가를 요청하고 싶습니다. 비용을 최소화하면서 이 기능을 허용하는 지원 플랜으로 '프로페셔널 디렉트(Professional Direct)'를 추천했습니다. 이 해결책이 목표를 충족합니까?", answer: false, explanation: "아니요. Azure 지원 플랜 중 설계 검토나 아키텍처에 대한 심층적인 자문을 제공하는 플랜은 프리미어(Premier) 또는 통합(Unified) 지원입니다. '프로페셔널 디렉트'는 공식적인 설계 '평가'나 '검토'와 같은 전문 서비스를 제공하지 않습니다." },
+            { id: 98, category: "클라우드 개념", type: 'yesno', question: "Azure 가상 머신(VM)을 배포하는 임무를 맡았습니다. 해결책으로 SaaS(Software as a Service)를 사용해야 합니다. 이 해결책이 목표를 충족합니까?", answer: false, explanation: "아니요. Azure 가상 머신은 IaaS(Infrastructure as a Service)의 대표적인 예입니다. SaaS는 Microsoft 365와 같은 완전한 소프트웨어를 제공하는 모델입니다." },
+            { id: 99, category: "클라우드 개념", type: 'yesno', question: "Azure 가상 머신(VM)을 배포하는 임무를 맡았습니다. 해결책으로 PaaS(Platform as a Service)를 사용해야 합니다. 이 해결책이 목표를 충족합니까?", answer: false, explanation: "아니요. Azure 가상 머신은 IaaS(Infrastructure as a Service)입니다. PaaS는 Azure App Service처럼 애플리케이션 실행 플랫폼을 제공하는 모델입니다." },
+            { id: 100, category: "클라우드 개념", type: 'yesno', question: "Azure 가상 머신(VM)을 배포하는 임무를 맡았습니다. 해결책으로 IaaS(Infrastructure as a Service)를 사용해야 합니다. 이 해결책이 목표를 충족합니까?", answer: true, explanation: "예. Azure 가상 머신은 사용자에게 OS를 포함한 가상화된 컴퓨팅 인프라를 제공하므로 IaaS 모델의 핵심 서비스입니다." },
+            { id: 101, category: "핵심 Azure 서비스", type: 'choice', question: "10개의 웹 앱을 호스팅할 Azure App Service 플랜을 결정해야 합니다. 요구 사항은 다음과 같습니다:\n- 사용자 지정 도메인 사용\n- 각각 10GB의 저장 공간 필요\n- 전용 컴퓨팅 인스턴스에서 실행\n- 인스턴스 간 로드 밸런싱 포함\n- 비용 최소화", options: ["Standard", "Basic", "Free", "Shared"], answer: 0, explanation: "'로드 밸런싱'(자동 확장 기능)은 Standard 등급 이상에서 제공됩니다. Basic은 수동 확장만 지원합니다. 따라서 모든 요구사항을 충족하며 비용을 최소화하는 플랜은 Standard입니다." },
+            { id: 102, category: "Azure 관리 및 거버넌스", type: 'yesno', question: "회사의 여러 부서를 위해 Azure를 분할하고 관리 노력을 최소화하려 합니다. 해결책으로 여러 Azure AD 디렉터리를 사용하는 것을 계획했습니다. 이 해결책이 목표를 충족합니까?", answer: false, explanation: "아니요. 여러 Azure AD 디렉터리(테넌트)를 생성하면 관리가 더 복잡해집니다. 부서별 분리를 위해서는 단일 AD 내에서 여러 '구독'이나 '관리 그룹'을 사용하는 것이 관리 노력을 최소화하는 방법입니다." },
+            { id: 103, category: "핵심 Azure 서비스", type: 'choice', question: "Miami 지사용 웹 앱을 호스팅하려 합니다. 요구 사항은 다음과 같습니다:\n- 사용자 지정 도메인 사용\n- 2개의 인스턴스에 배포\n- SSL 지원 포함\n- 12GB의 저장 공간 필요\n- 비용 최소화", options: ["Standard", "Basic", "Free", "Shared"], answer: 0, explanation: "Basic 등급은 최대 10GB의 저장 공간만 제공합니다. 문제에서 12GB가 필요하다고 명시했으므로, 모든 요구사항을 충족하는 가장 낮은 등급의 플랜은 Standard입니다." },
+            { id: 104, category: "클라우드 개념", type: 'yesno', question: "Azure 종량제 구독으로 마이그레이션할 때, '탄력적(elastic) 지출 모델'을 추천해야 합니다. 이 해결책이 목표를 충족합니까?", answer: false, explanation: "아니요. '탄력성'은 기술적 이점을 설명하는 용어이지, 회계상의 지출 모델이 아닙니다. 종량제는 운영 지출(OpEx) 모델에 해당합니다." },
+            { id: 105, category: "클라우드 개념", type: 'yesno', question: "Azure 종량제 구독으로 마이그레이션할 때, '확장 가능한(scalable) 지출 모델'을 추천해야 합니다. 이 해결책이 목표를 충족합니까?", answer: false, explanation: "아니요. '확장성'은 기술적 이점을 설명하는 용어이지, 회계상의 지출 모델이 아닙니다. 종량제는 운영 지출(OpEx) 모델에 해당합니다." },
+            { id: 106, category: "클라우드 개념", type: 'yesno', question: "Azure 종량제 구독으로 마이그레이션할 때, '운영(operational) 지출 모델'을 추천해야 합니다. 이 해결책이 목표를 충족합니까?", answer: true, explanation: "예. Azure 종량제처럼 사용한 만큼 비용을 내는 것은 서비스 운영 비용으로 처리되므로 운영 지출(OpEx) 모델에 해당합니다." },
+            { id: 107, category: "핵심 Azure 서비스", type: 'yesno', question: "AI 솔루션의 예측 분석을 구축, 테스트 및 배포하기 위해 Azure Cosmos DB를 사용해야 합니다. 이 해결책이 목표를 충족합니까?", answer: false, explanation: "아니요. Azure Cosmos DB는 데이터베이스 서비스입니다. 예측 분석 모델 구축에는 Azure Machine Learning Studio를 사용해야 합니다." },
+            { id: 108, category: "보안, 개인정보, 규정 준수 및 신뢰", type: 'yesno', question: "온프레미스 AD를 Azure로 마이그레이션 후 사용자 영향을 줄이기 위해, 모든 AD 사용자 계정을 Azure AD와 동기화할 계획입니다. 이 해결책이 목표를 충족합니까?", answer: true, explanation: "예. Azure AD Connect를 사용하여 계정을 동기화하면, 사용자는 기존 자격 증명을 그대로 사용하여 로그인할 수 있으므로 사용자 영향을 최소화할 수 있습니다." },
+            { id: 109, category: "핵심 Azure 서비스", type: 'yesno', question: "AI 솔루션의 예측 분석을 구축, 테스트 및 배포하기 위해 Azure Machine Learning Studio를 사용해야 합니다. 이 해결책이 목표를 충족합니까?", answer: true, explanation: "예. Azure Machine Learning Studio는 예측 분석 모델을 빌드, 학습, 배포할 수 있는 통합 개발 환경으로, 이 시나리오에 가장 적합합니다." },
+            { id: 110, category: "핵심 Azure 서비스", type: 'yesno', question: "여러 사업부에서 동일한 리소스 생성을 자동화하기 위해 Azure API Management 서비스를 추천합니다. 이 해결책이 목표를 충족합니까?", answer: false, explanation: "아니요. API Management는 API를 관리하는 서비스입니다. 리소스 배포 자동화에는 ARM 템플릿을 사용해야 합니다." },
+            { id: 111, category: "Azure 관리 및 거버넌스", type: 'yesno', question: "여러 사업부에서 동일한 리소스 생성을 자동화하기 위해 관리 그룹(management groups)을 추천합니다. 이 해결책이 목표를 충족합니까?", answer: false, explanation: "아니요. 관리 그룹은 여러 구독에 걸쳐 정책과 거버넌스를 적용하는 데 사용됩니다. 리소스 배포 자동화에는 ARM 템플릿이 적합합니다." },
+            { id: 112, category: "핵심 Azure 서비스", type: 'yesno', question: "여러 사업부에서 동일한 리소스 생성을 자동화하기 위해 Azure Resource Manager (ARM) 템플릿을 추천합니다. 이 해결책이 목표를 충족합니까?", answer: true, explanation: "예. ARM 템플릿은 인프라를 코드로(IaC) 정의하여 리소스 배포를 일관되고 반복적으로 자동화하는 데 사용되는 핵심 도구입니다." },
+            { id: 113, category: "핵심 Azure 서비스", type: 'yesno', question: "99.99% 가용성을 위해 VM 2개와 가용성 영역 1개를 포함하는 전략을 사용합니다. 이 해결책이 목표를 충족합니까?", answer: false, explanation: "아니요. 99.99% SLA를 위해서는 두 개 이상의 가용성 영역에 걸쳐 두 개 이상의 VM을 배포해야 합니다. 단일 가용성 영역은 데이터 센터 수준의 장애를 방어할 수 없습니다." },
+            { id: 114, category: "핵심 Azure 서비스", type: 'yesno', question: "99.99% 가용성을 위해 VM 1개와 가용성 영역 2개를 포함하는 전략을 사용합니다. 이 해결책이 목표를 충족합니까?", answer: false, explanation: "아니요. VM이 하나뿐이면 해당 VM에 장애 발생 시 서비스가 중단됩니다. 99.99% SLA를 위해서는 두 개 이상의 VM이 필요합니다." },
+            { id: 115, category: "핵심 Azure 서비스", type: 'yesno', question: "99.99% 가용성을 위해 VM 2개와 가용성 영역 2개를 포함하는 전략을 사용합니다. 이 해결책이 목표를 충족합니까?", answer: true, explanation: "예. 두 개 이상의 가용성 영역에 걸쳐 두 개 이상의 VM을 배포하는 것은 99.99%의 가용성 SLA를 달성하기 위한 최소 요구 조건입니다." },
+            { id: 116, category: "Azure 관리 및 거버넌스", type: 'yesno', question: "개발자들이 매주 많은 VM을 배포하고 제거합니다. 관리 노력을 줄이기 위해 Microsoft Managed Desktop을 추천합니다. 이 해결책이 목표를 충족합니까?", answer: false, explanation: "아니요. Microsoft Managed Desktop은 물리적인 클라이언트 PC를 관리하는 서비스입니다. 개발/테스트용 VM의 신속한 배포 및 관리에는 Azure DevTest Labs가 적합합니다." },
+            { id: 117, category: "Azure 관리 및 거버넌스", type: 'yesno', question: "개발자들이 매주 많은 VM을 배포하고 제거합니다. 관리 노력을 줄이기 위해 Azure Reserved VM Instances를 추천합니다. 이 해결책이 목표를 충족합니까?", answer: false, explanation: "아니요. Reserved Instances는 장기간(1년/3년) 사용하는 VM의 비용을 절감하기 위한 것으로, 단기간 생성/삭제를 반복하는 시나리오에는 부적합합니다." },
+            { id: 118, category: "Azure 관리 및 거버넌스", type: 'yesno', question: "개발자들이 매주 많은 VM을 배포하고 제거합니다. 관리 노력을 줄이기 위해 Azure DevTest Labs를 추천합니다. 이 해결책이 목표를 충족합니까?", answer: true, explanation: "예. Azure DevTest Labs는 개발 및 테스트 환경을 신속하게 만들고 관리하며, 비용 제어 및 자동 종료 등의 기능을 제공하여 이 시나리오의 관리 노력을 크게 줄여줍니다." }
+        ];
+
+
+        // --- DOM Elements ---
+        const startScreen = document.getElementById('start-screen');
+        const quizMain = document.getElementById('quiz-main');
+        const modeSelection = document.getElementById('mode-selection');
+        const weaknessBtn = document.getElementById('weakness-btn');
+        const weaknessCountSpan = document.getElementById('weakness-count');
+        const backToMenuBtn = document.getElementById('back-to-menu');
+        const questionElement = document.getElementById('question');
+        const categoryElement = document.getElementById('category');
+        const imageContainer = document.getElementById('image-container');
+        const optionsElement = document.getElementById('options');
+        const matchingArea = document.getElementById('matching-area');
+        const nextBtn = document.getElementById('next-btn');
+        const checkAnswerBtn = document.getElementById('check-answer-btn');
+        const progressBar = document.getElementById('progress-bar');
+        const progressText = document.getElementById('progress-text');
+        const scoreText = document.getElementById('score-text');
+        const feedbackArea = document.getElementById('feedback-area');
+        const explanationElement = document.getElementById('explanation-text');
+        const feedbackTitleElement = document.getElementById('feedback-title');
+        const resultsScreen = document.getElementById('results-screen');
+        const finalScoreElement = document.getElementById('final-score');
+        const correctAnswersElement = document.getElementById('correct-answers');
+        const totalQuestionsElement = document.getElementById('total-questions');
+        const resultsMessageElement = document.getElementById('results-message');
+        const restartBtn = document.getElementById('restart-btn');
+        const mainMenuBtn = document.getElementById('main-menu-btn');
+
+        // --- Quiz State ---
+        let currentQuizData = [];
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let incorrectAnswers = JSON.parse(localStorage.getItem('az900IncorrectAnswers')) || [];
+        let currentMode = '';
+        
+        // For matching questions
+        let selectedMatchingOption = null;
+
+        // --- Functions ---
+        
+        function initializeApp() {
+            updateWeaknessButton();
+            startScreen.classList.remove('hidden');
+            quizMain.classList.add('hidden');
+            resultsScreen.classList.add('hidden');
+        }
+
+        function updateWeaknessButton() {
+            const count = incorrectAnswers.length;
+            weaknessCountSpan.textContent = count;
+            if (count > 0) {
+                weaknessBtn.disabled = false;
+                weaknessBtn.classList.remove('bg-gray-100', 'cursor-not-allowed');
+            } else {
+                weaknessBtn.disabled = true;
+                weaknessBtn.classList.add('bg-gray-100', 'cursor-not-allowed');
+            }
+        }
+        
+        function startQuiz(mode) {
+            currentMode = mode;
+            const allQuestions = [...fullQuizData];
+
+            switch(mode) {
+                case 'comprehensive':
+                    currentQuizData = shuffleArray(allQuestions).slice(0, 50);
+                    break;
+                case 'weakness':
+                    const incorrectQuestions = allQuestions.filter(q => incorrectAnswers.includes(q.id));
+                    currentQuizData = shuffleArray(incorrectQuestions);
+                    break;
+                case 'new':
+                    currentQuizData = shuffleArray(allQuestions.filter(q => q.id >= 51 && q.id <= 70));
+                    break;
+                case 'final':
+                    currentQuizData = shuffleArray(allQuestions.filter(q => q.id >= 71 && q.id <= 95));
+                    break;
+                case 'latest_dump':
+                    currentQuizData = shuffleArray(allQuestions.filter(q => q.id >= 96));
+                    break;
+            }
+            
+            if (currentQuizData.length === 0) {
+                alert('이 모드에 해당하는 문제가 없습니다. 다른 모의고사를 풀어 오답을 만들어보세요.');
+                return;
+            }
+
+            startScreen.classList.add('hidden');
+            resultsScreen.classList.add('hidden');
+            quizMain.classList.remove('hidden');
+            
+            currentQuestionIndex = 0;
+            score = 0;
+            updateScoreDisplay();
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            resetState();
+            const currentQuestion = currentQuizData[currentQuestionIndex];
+            
+            progressText.innerText = `문제 ${currentQuestionIndex + 1}/${currentQuizData.length}`;
+            const progressPercentage = ((currentQuestionIndex) / currentQuizData.length) * 100;
+            progressBar.style.width = `${progressPercentage}%`;
+
+            categoryElement.innerText = currentQuestion.category;
+            questionElement.innerText = currentQuestion.question;
+            questionElement.style.whiteSpace = 'pre-wrap';
+
+
+            imageContainer.innerHTML = '';
+            if (currentQuestion.image) {
+                const img = document.createElement('img');
+                img.src = currentQuestion.image;
+                img.alt = '문제 관련 이미지';
+                img.id = 'question-image'
+                img.classList.add('mt-2', 'rounded-lg', 'border', 'mx-auto');
+                imageContainer.appendChild(img);
+            }
+
+            if (currentQuestion.type === 'matching') {
+                loadMatchingQuestion(currentQuestion);
+            } else if (currentQuestion.type === 'hotspot') { 
+                 loadHotspotQuestion(currentQuestion);
+            } else if (currentQuestion.type === 'yesno') {
+                loadYesNoQuestion(currentQuestion);
+            }
+            else { // 'choice'
+                loadMultipleChoiceQuestion(currentQuestion);
+            }
+        }
+        
+        function loadMultipleChoiceQuestion(question) {
+             question.options.forEach((option, index) => {
+                const button = document.createElement('button');
+                button.innerHTML = `<span class="mr-3 text-blue-600 font-bold">${String.fromCharCode(65 + index)}.</span> <span>${option}</span>`;
+                button.classList.add('w-full', 'text-left', 'p-4', 'border-2', 'rounded-lg', 'option-btn', 'flex', 'items-center');
+                button.dataset.index = index;
+                button.addEventListener('click', selectAnswer);
+                optionsElement.appendChild(button);
+            });
+        }
+        
+        function loadYesNoQuestion(question) {
+            const options = ['예', '아니요'];
+            options.forEach((option, index) => {
+                const button = document.createElement('button');
+                button.innerHTML = `<span class="mr-3 text-blue-600 font-bold">${String.fromCharCode(65 + index)}.</span> <span>${option}</span>`;
+                button.classList.add('w-full', 'text-left', 'p-4', 'border-2', 'rounded-lg', 'option-btn', 'flex', 'items-center');
+                button.dataset.index = index;
+                button.addEventListener('click', selectYesNoAnswer);
+                optionsElement.appendChild(button);
+            });
+        }
+
+        function loadMatchingQuestion(question) {
+            matchingArea.classList.remove('hidden');
+            matchingArea.innerHTML = `
+                <div id="matching-options-container" class="w-1/2 space-y-3"></div>
+                <div id="matching-targets-container" class="w-1/2 space-y-3"></div>
+            `;
+            const optionsContainer = document.getElementById('matching-options-container');
+            const targetsContainer = document.getElementById('matching-targets-container');
+            
+            shuffleArray(question.options).forEach(opt => {
+                const optEl = document.createElement('div');
+                optEl.textContent = opt;
+                optEl.dataset.option = opt;
+                optEl.classList.add('p-3', 'border-2', 'rounded-lg', 'matching-option');
+                optEl.addEventListener('click', handleMatchingOptionClick);
+                optionsContainer.appendChild(optEl);
+            });
+
+            shuffleArray(question.targets).forEach(tgt => {
+                const tgtEl = document.createElement('div');
+                tgtEl.innerHTML = `<span class="font-bold mr-2 text-gray-400">[ ]</span> ${tgt.text}`;
+                tgtEl.dataset.targetId = tgt.id;
+                tgtEl.classList.add('p-3', 'border-2', 'rounded-lg', 'matching-target');
+                tgtEl.addEventListener('click', handleMatchingTargetClick);
+                targetsContainer.appendChild(tgtEl);
+            });
+            checkAnswerBtn.classList.remove('hidden');
+            checkAnswerBtn.onclick = checkMatchingAnswer;
+        }
+        
+        function loadHotspotQuestion(question) {
+            optionsElement.innerHTML = ''; // Clear standard options
+            const container = document.createElement('div');
+            container.className = 'space-y-4';
+
+            question.statements.forEach((statement, index) => {
+                const statementDiv = document.createElement('div');
+                statementDiv.className = 'p-4 border rounded-lg flex justify-between items-center';
+                statementDiv.innerHTML = `<p class="text-gray-700 flex-1 mr-4">${statement}</p>`;
+                
+                const buttonGroup = document.createElement('div');
+                buttonGroup.className = 'flex space-x-2 flex-shrink-0 hotspot-group';
+                buttonGroup.dataset.statementIndex = index;
+
+                const yesBtn = document.createElement('button');
+                yesBtn.textContent = '예';
+                yesBtn.className = 'hotspot-btn border-2 py-1 px-5 rounded-md hover:bg-gray-100';
+                yesBtn.dataset.answer = 'true';
+
+                const noBtn = document.createElement('button');
+                noBtn.textContent = '아니요';
+                noBtn.className = 'hotspot-btn border-2 py-1 px-5 rounded-md hover:bg-gray-100';
+                noBtn.dataset.answer = 'false';
+
+                buttonGroup.appendChild(yesBtn);
+                buttonGroup.appendChild(noBtn);
+                statementDiv.appendChild(buttonGroup);
+                container.appendChild(statementDiv);
+            });
+
+            optionsElement.appendChild(container);
+            optionsElement.addEventListener('click', handleHotspotBtnClick);
+            checkAnswerBtn.classList.remove('hidden');
+            checkAnswerBtn.onclick = checkHotspotAnswer;
+        }
+
+        function handleMatchingOptionClick(e) {
+            if (checkAnswerBtn.disabled) return;
+            const clickedOption = e.currentTarget;
+            document.querySelectorAll('.matching-option').forEach(opt => opt.classList.remove('selected'));
+            clickedOption.classList.add('selected');
+            selectedMatchingOption = clickedOption;
+        }
+
+        function handleMatchingTargetClick(e) {
+             if (checkAnswerBtn.disabled) return;
+            if (selectedMatchingOption) {
+                const clickedTarget = e.currentTarget;
+                clickedTarget.innerHTML = `<span class="font-bold mr-2 text-blue-700">[${selectedMatchingOption.dataset.option}]</span> ${clickedTarget.textContent.split(']')[1].trim()}`;
+                clickedTarget.dataset.assignedOption = selectedMatchingOption.dataset.option;
+                
+                selectedMatchingOption.classList.remove('selected');
+                selectedMatchingOption.classList.add('bg-gray-200', 'text-gray-500', 'border-gray-300');
+                selectedMatchingOption.style.cursor = 'not-allowed';
+                selectedMatchingOption.removeEventListener('click', handleMatchingOptionClick);
+                selectedMatchingOption = null;
+            }
+        }
+        
+        function handleHotspotBtnClick(e) {
+            if (e.target.classList.contains('hotspot-btn') && !checkAnswerBtn.disabled) {
+                const group = e.target.parentElement;
+                Array.from(group.children).forEach(btn => btn.classList.remove('selected'));
+                e.target.classList.add('selected');
+            }
+        }
+        
+        function checkMatchingAnswer() {
+            const currentQuestion = currentQuizData[currentQuestionIndex];
+            let correctMatches = 0;
+            const targets = document.querySelectorAll('.matching-target');
+            targets.forEach(target => {
+                const targetId = target.dataset.targetId;
+                const assignedOption = target.dataset.assignedOption;
+                if (assignedOption && currentQuestion.answer[assignedOption] === targetId) {
+                    correctMatches++;
+                    target.classList.add('correct');
+                } else if(assignedOption) {
+                    target.classList.add('incorrect');
+                }
+            });
+            
+            const isFullyCorrect = correctMatches === Object.keys(currentQuestion.answer).length;
+            finalizeAnswer(isFullyCorrect, currentQuestion);
+        }
+
+        function checkHotspotAnswer() {
+            const currentQuestion = currentQuizData[currentQuestionIndex];
+            let allCorrect = true;
+            const buttonGroups = optionsElement.querySelectorAll('.hotspot-group');
+
+            buttonGroups.forEach((group, index) => {
+                const selectedBtn = group.querySelector('.selected');
+                let isCorrect = false;
+
+                if (selectedBtn) {
+                    const selectedAnswer = selectedBtn.dataset.answer === 'true';
+                    if (selectedAnswer === currentQuestion.answers[index]) {
+                        isCorrect = true;
+                    }
+                }
+                
+                if (!isCorrect) allCorrect = false;
+
+                Array.from(group.children).forEach(btn => {
+                    const btnAnswer = btn.dataset.answer === 'true';
+                    if (btnAnswer === currentQuestion.answers[index]) {
+                        btn.classList.add('correct');
+                    } else if (btn.classList.contains('selected')) {
+                        btn.classList.add('incorrect');
+                    }
+                    btn.disabled = true;
+                });
+            });
+
+            finalizeAnswer(allCorrect, currentQuestion);
+        }
+        
+        function selectYesNoAnswer(e) {
+            const selectedBtn = e.currentTarget;
+            const selectedAnswer = selectedBtn.dataset.index === '0'; // 예: true, 아니요: false
+            const currentQuestion = currentQuizData[currentQuestionIndex];
+            const isCorrect = (selectedAnswer === currentQuestion.answer);
+
+            Array.from(optionsElement.children).forEach((button, index) => {
+                const isCorrectAnswer = ( (index === 0) === currentQuestion.answer );
+                if (isCorrectAnswer) {
+                    button.classList.add('correct');
+                } else if (button === selectedBtn) {
+                    button.classList.add('incorrect');
+                }
+            });
+
+            finalizeAnswer(isCorrect, currentQuestion);
+        }
+
+
+        function selectAnswer(e) {
+            const selectedBtn = e.currentTarget;
+            const selectedIndex = parseInt(selectedBtn.dataset.index);
+            const currentQuestion = currentQuizData[currentQuestionIndex];
+            
+            let isCorrect = Array.isArray(currentQuestion.answer) 
+                ? currentQuestion.answer.includes(selectedIndex)
+                : selectedIndex === currentQuestion.answer;
+            
+            Array.from(optionsElement.children).forEach((button, index) => {
+                const isCorrectAnswer = Array.isArray(currentQuestion.answer)
+                    ? currentQuestion.answer.includes(index)
+                    : index === currentQuestion.answer;
+                if (isCorrectAnswer) {
+                    button.classList.add('correct');
+                } else if (index === selectedIndex) {
+                    button.classList.add('incorrect');
+                }
+            });
+            
+            finalizeAnswer(isCorrect, currentQuestion);
+        }
+
+        function finalizeAnswer(isCorrect, question) {
+             if (isCorrect) {
+                score++;
+                removeIncorrectAnswer(question.id);
+            } else {
+                addIncorrectAnswer(question.id);
+            }
+
+            Array.from(optionsElement.querySelectorAll('button')).forEach(button => button.disabled = true);
+            
+            feedbackTitleElement.innerText = isCorrect ? "정답입니다! 🎉" : "오답입니다. 🙁";
+            feedbackTitleElement.className = isCorrect ? 'font-bold mb-2 text-green-700' : 'font-bold mb-2 text-red-700';
+            explanationElement.parentElement.style.borderColor = isCorrect ? '#22c55e' : '#ef4444';
+            
+            updateScoreDisplay();
+            explanationElement.innerText = question.explanation;
+            explanationElement.parentElement.style.whiteSpace = 'pre-wrap';
+            feedbackArea.classList.remove('hidden');
+            
+            checkAnswerBtn.disabled = true;
+            if(optionsElement.removeEventListener) {
+                optionsElement.removeEventListener('click', handleHotspotBtnClick);
+            }
+
+            if (currentQuestionIndex < currentQuizData.length - 1) nextBtn.innerText = "다음 문제";
+            else nextBtn.innerText = "결과 보기";
+            nextBtn.classList.remove('hidden');
+        }
+        
+        function resetState() {
+            nextBtn.classList.add('hidden');
+            checkAnswerBtn.classList.add('hidden');
+            checkAnswerBtn.disabled = false;
+            checkAnswerBtn.onclick = null;
+            feedbackArea.classList.add('hidden');
+            matchingArea.classList.add('hidden');
+            optionsElement.innerHTML = '';
+            matchingArea.innerHTML = '';
+        }
+
+        function updateScoreDisplay() {
+            scoreText.innerText = `점수: ${score}`;
+        }
+        
+        function addIncorrectAnswer(questionId) {
+            if (!incorrectAnswers.includes(questionId)) {
+                incorrectAnswers.push(questionId);
+                localStorage.setItem('az900IncorrectAnswers', JSON.stringify(incorrectAnswers));
+            }
+        }
+
+        function removeIncorrectAnswer(questionId) {
+            const index = incorrectAnswers.indexOf(questionId);
+            if (index > -1) {
+                incorrectAnswers.splice(index, 1);
+                localStorage.setItem('az900IncorrectAnswers', JSON.stringify(incorrectAnswers));
+            }
+        }
+
+        function showNextQuestion() {
+            currentQuestionIndex++;
+            if (currentQuestionIndex < currentQuizData.length) {
+                loadQuestion();
+            } else {
+                showResults();
+            }
+        }
+        
+        function showResults() {
+            quizMain.classList.add('hidden');
+            resultsScreen.classList.remove('hidden');
+
+            const finalPercentage = Math.round((score / currentQuizData.length) * 100);
+            finalScoreElement.innerText = `${finalPercentage}`;
+            correctAnswersElement.innerText = score;
+            totalQuestionsElement.innerText = currentQuizData.length;
+
+            let message, messageClass;
+            if (finalPercentage >= 80) {
+                message = "훌륭합니다! 이대로라면 합격은 문제없겠어요.";
+                messageClass = "bg-green-100 text-green-800";
+            } else if (finalPercentage >= 70) {
+                message = "아주 좋습니다! 합격 기준인 70%를 넘으셨습니다. 틀린 문제들을 복습해보세요.";
+                messageClass = "bg-blue-100 text-blue-800";
+            } else {
+                message = "괜찮습니다! 이제 시작이니까요. 해설을 꼼꼼히 다시 보며 기본 개념을 다져봅시다.";
+                messageClass = "bg-red-100 text-red-800";
+            }
+            resultsMessageElement.innerText = message;
+            resultsMessageElement.className = `mt-6 text-lg p-4 rounded-lg ${messageClass}`;
+        }
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+        
+        // --- Event Listeners ---
+        modeSelection.addEventListener('click', e => {
+            const button = e.target.closest('button');
+            if (button && !button.disabled) {
+                startQuiz(button.dataset.mode);
+            }
+        });
+
+        nextBtn.addEventListener('click', showNextQuestion);
+        restartBtn.addEventListener('click', () => startQuiz(currentMode));
+        mainMenuBtn.addEventListener('click', initializeApp);
+        backToMenuBtn.addEventListener('click', initializeApp);
+
+        // --- Initial Load ---
+        initializeApp();
+    </script>
+</body>
+</html>
+
